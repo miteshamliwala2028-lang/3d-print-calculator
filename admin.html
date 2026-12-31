@@ -1,0 +1,1367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>3D Shop Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef1f6; --card:#ffffff; --ink:#172337; --muted:#667085; --line:#dde3ec;
+    --blue:#2874f0; --blue-dark:#1b5fd0; --orange:#fb641b; --green:#12805c;
+    --red:#d92d20; --red-bg:#fef3f2; --amber-bg:#fffaeb; --amber:#b54708;
+    --chip:#eef4ff; --input:#ffffff; --shadow:0 2px 10px rgba(23,35,55,.08);
+    --radius:16px; --dark:#172337; --dark-ink:#ffffff;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e1420; --card:#182233; --ink:#f2f5fa; --muted:#a7b2c4; --line:#2a3850;
+      --blue:#4b8dff; --blue-dark:#2874f0; --chip:#1d2c47; --input:#111a2a;
+      --red-bg:#3a1d1a; --amber-bg:#3a2d12; --amber:#fdb022;
+      --shadow:0 2px 10px rgba(0,0,0,.35); --dark:#e9f0fb; --dark-ink:#101a2a;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;min-height:44px}
+  button:disabled{opacity:.55;cursor:wait}
+  .wrap{max-width:1120px;margin:0 auto;padding:16px 14px 48px}
+  .topbar{background:var(--blue);color:#fff;position:sticky;top:0;z-index:20;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+  .topbar-in{max-width:1120px;margin:0 auto;padding:12px 14px;display:flex;align-items:center;gap:10px}
+  .topbar .mark{width:40px;height:40px;border-radius:11px;background:rgba(255,255,255,.18);display:grid;place-items:center;flex:0 0 auto}
+  .topbar h1{font-size:19px;margin:0;font-weight:800}
+  .topbar .sub{font-size:12.5px;opacity:.88;font-weight:600}
+  .topbar .spacer{flex:1}
+  .icon-btn{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:11px;padding:0 14px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:7px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .btn{border:0;border-radius:12px;padding:13px 18px;font-weight:800;font-size:16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%}
+  .btn-blue{background:var(--blue);color:#fff}
+  .btn-orange{background:var(--orange);color:#fff}
+  .btn-green{background:var(--green);color:#fff}
+  .btn-ghost{background:transparent;border:1.5px solid var(--line);color:var(--ink)}
+  .btn-red{background:var(--red);color:#fff}
+  .hidden{display:none!important}
+  label.f{display:block;font-weight:700;font-size:14px;margin:16px 0 7px}
+  label.f .req{color:var(--red)}
+  label.f .hint{font-weight:600;color:var(--muted);font-size:12.5px}
+  .in{width:100%;background:var(--input);border:1.5px solid var(--line);border-radius:12px;padding:13px 14px;font-size:16px;min-height:50px;outline:none}
+  .in:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--chip)}
+  textarea.in{min-height:92px;resize:vertical;line-height:1.45}
+  .err{background:var(--red-bg);color:var(--red);border:1px solid var(--red);border-radius:12px;padding:12px 14px;font-weight:700;font-size:14.5px;margin-top:14px;line-height:1.45}
+  .note{color:var(--muted);font-size:13px;font-weight:600;line-height:1.5}
+  .warn{border:1.5px solid var(--amber);background:var(--amber-bg);border-radius:14px;padding:13px 15px;font-size:14.5px;font-weight:700;line-height:1.55;margin-bottom:14px}
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+  .tab-btn{min-height:56px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:17px;font-weight:800;box-shadow:var(--shadow)}
+  .tab-btn.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  .setup{margin-top:18px;padding:18px;border:1.5px solid var(--amber);background:var(--amber-bg)}
+  .setup h3{margin:0 0 6px;font-size:17px;font-weight:800}
+  .setup p{margin:0 0 12px;font-size:14px;font-weight:600;line-height:1.55}
+  .setup ol{margin:0 0 14px;padding-left:20px;font-size:14px;font-weight:600;line-height:1.7}
+  .setup textarea{width:100%;min-height:280px;border-radius:12px;border:1.5px solid var(--line);background:var(--input);padding:12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+  .setup .row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .setup .row .btn{flex:1;min-width:150px;width:auto}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+  .stat{padding:16px;text-align:center}
+  .stat .num{font-size:30px;font-weight:800;line-height:1.1}
+  .stat .lbl{font-size:13px;font-weight:700;color:var(--muted);margin-top:2px}
+  .add-big{font-size:18px;padding:17px;border-radius:14px;box-shadow:var(--shadow)}
+  .form-card{padding:20px 18px 22px;margin-top:14px}
+  .form-card h2{margin:0;font-size:21px;font-weight:800}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .photo-drop{border:2px dashed var(--line);border-radius:14px;padding:18px 14px;text-align:center;background:var(--input);cursor:pointer;display:block;width:100%}
+  .photo-drop .big{font-weight:800;font-size:16px;margin-top:8px}
+  .photo-drop .small{color:var(--muted);font-size:13px;font-weight:600;margin-top:3px}
+  .photo-prev{border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+  .photo-prev img{display:block;width:100%;max-height:340px;object-fit:cover;background:var(--chip)}
+  .photo-actions{display:flex;gap:10px;margin-top:10px}
+  .photo-actions .btn{flex:1;width:auto;padding:11px 10px;font-size:14.5px}
+  .off-badge{display:inline-block;background:var(--green);color:#fff;font-weight:800;font-size:13px;border-radius:999px;padding:4px 11px;margin-top:9px}
+  .form-actions{display:flex;gap:10px;margin-top:22px}
+  .form-actions .btn-save{flex:2}.form-actions .btn-cancel{flex:1}
+  .list-head{display:flex;align-items:center;gap:10px;margin:26px 2px 12px;flex-wrap:wrap}
+  .list-head h2{margin:0;font-size:21px;font-weight:800}
+  .count-pill{background:var(--chip);color:var(--blue);font-weight:800;font-size:13px;border-radius:999px;padding:4px 12px}
+  .search{position:relative;margin-bottom:12px}
+  .search svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);opacity:.55}
+  .search .in{padding-left:44px}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .chip{border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:8px 16px;font-weight:800;font-size:13.5px;min-height:40px}
+  .chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  .grid{display:grid;grid-template-columns:1fr;gap:14px}
+  .proj{overflow:hidden;display:flex;flex-direction:column}
+  .proj .thumb{aspect-ratio:4/3;background:var(--chip);display:grid;place-items:center;overflow:hidden}
+  .proj .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .proj .body{padding:14px 16px 16px;display:flex;flex-direction:column;flex:1}
+  .proj .cat{font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--blue)}
+  .proj h3{margin:4px 0 6px;font-size:18px;font-weight:800;line-height:1.3}
+  .proj .desc{color:var(--muted);font-size:14px;font-weight:600;line-height:1.5;margin:0 0 12px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .price-row{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin-top:auto}
+  .price{font-size:23px;font-weight:800}
+  .mrp{color:var(--muted);text-decoration:line-through;font-weight:700;font-size:15px}
+  .off{color:var(--green);font-weight:800;font-size:14.5px}
+  .proj-actions{display:flex;gap:10px;margin-top:14px}
+  .proj-actions .btn{flex:1;width:auto;padding:11px 8px;font-size:15px}
+  .btn-edit{background:var(--chip);color:var(--blue);border:1.5px solid var(--blue)}
+  .btn-del{background:var(--red-bg);color:var(--red);border:1.5px solid var(--red)}
+  .empty{padding:40px 22px;text-align:center}
+  .empty .big{font-size:19px;font-weight:800;margin:12px 0 5px}
+  .loading{padding:38px 20px;text-align:center;font-weight:800;color:var(--muted)}
+  .spin{width:34px;height:34px;border-radius:50%;margin:0 auto 12px;border:4px solid var(--line);border-top-color:var(--blue);animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  @media (prefers-reduced-motion: reduce){.spin{animation:none}}
+  .link-btn{background:none;border:0;color:var(--blue);font-weight:800;font-size:14.5px;padding:10px 4px;width:100%;text-align:center}
+  .modal-bg{position:fixed;inset:0;background:rgba(10,16,28,.55);z-index:50;display:grid;place-items:center;padding:18px}
+  .modal{background:var(--card);border-radius:18px;padding:24px 20px;max-width:400px;width:100%;box-shadow:var(--shadow)}
+  .modal h3{margin:0 0 8px;font-size:19px;font-weight:800}
+  .modal p{margin:0;color:var(--muted);font-weight:600;line-height:1.55;font-size:15px}
+  .modal .row{display:flex;gap:10px;margin-top:20px}
+  .modal .row .btn{flex:1;width:auto}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);z-index:60;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:#172337;color:#fff;font-weight:800;font-size:15px;padding:14px 22px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.3);max-width:calc(100vw - 32px);text-align:center}
+  /* Calculator */
+  .calc-card{padding:18px 16px;margin-bottom:14px}
+  .calc-card h2{margin:0 0 6px;font-size:20px;font-weight:800}
+  .upload-zone{border:2px dashed var(--blue);border-radius:16px;background:var(--chip);padding:16px 14px;text-align:center}
+  .upload-btn{width:100%;min-height:62px;border:0;border-radius:14px;background:var(--blue);color:#fff;font-size:19px;font-weight:800}
+  .scan-status{margin-top:12px;border-radius:12px;padding:12px 14px;font-size:14.5px;font-weight:600;line-height:1.55;background:var(--card);border:1px solid var(--line);text-align:left;word-break:break-word}
+  .scan-status.err{background:var(--red-bg);border-color:var(--red)}
+  .calc-grid{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+  .unit-wrap{position:relative}
+  .unit-wrap .unit{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-weight:700;color:var(--muted);font-size:13.5px;pointer-events:none}
+  .unit-wrap .in{padding-right:74px;font-weight:800;font-size:18px}
+  .result-card{background:var(--dark);color:var(--dark-ink);border-radius:var(--radius);padding:20px 18px;box-shadow:var(--shadow);margin-bottom:14px}
+  .result-card .r-label{font-size:14px;font-weight:700;opacity:.75;margin:0}
+  .selling{font-size:clamp(40px,11vw,54px);font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:4px 0 2px}
+  .selling-note{font-size:14px;opacity:.78;margin:0 0 14px;line-height:1.5;word-break:break-word}
+  .rrow{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid rgba(127,140,160,.35);font-size:15.5px;font-weight:600}
+  .rrow .sub{display:block;font-size:12.5px;opacity:.65;font-weight:600;margin-top:1px}
+  .rrow .val{font-weight:800;white-space:nowrap}
+  .result-card .btn{margin-top:14px}
+  @media (min-width:640px){.grid{grid-template-columns:1fr 1fr}.stats{grid-template-columns:1fr 1fr 1fr}}
+  @media (min-width:900px){.calc-grid{grid-template-columns:1.2fr .8fr}.calc-result{position:sticky;top:84px}}
+  @media (min-width:1024px){.grid{grid-template-columns:1fr 1fr 1fr}.wrap{padding-top:22px}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="mark" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5 21 7.5v9l-9 5-9-5v-9l9-5Z"/><path d="M3 7.5 12 12.5l9-5M12 12.5v9"/></svg>
+    </div>
+    <div><h1>Admin</h1><div class="sub">Projects + Calculator</div></div>
+    <div class="spacer"></div>
+    <button class="icon-btn" id="refreshBtn" type="button" aria-label="Refresh projects">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 3v6h-6"/></svg>
+      Refresh
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="warn">Do not share this Admin link with anyone. There is no password now — anyone who opens this link can add, edit and delete projects in your shop. Keep it only on your phone.</div>
+
+  <div class="tabs" role="tablist" aria-label="Admin sections">
+    <button type="button" class="tab-btn on" id="tabProjects" role="tab" aria-selected="true">Projects</button>
+    <button type="button" class="tab-btn" id="tabCalc" role="tab" aria-selected="false">Calculator</button>
+  </div>
+
+  <!-- ================= PROJECTS ================= -->
+  <section id="viewProjects">
+    <div class="stats">
+      <div class="card stat"><div class="num" id="statTotal">0</div><div class="lbl">Total Projects</div></div>
+      <div class="card stat"><div class="num" id="statCats">0</div><div class="lbl">Categories</div></div>
+      <div class="card stat"><div class="num" id="statPhotos">0</div><div class="lbl">With Photo</div></div>
+    </div>
+
+    <button class="btn btn-orange add-big" id="addBtn" type="button">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>
+      Add New Project
+    </button>
+
+    <div id="setupSlot"></div>
+
+    <form class="card form-card hidden" id="projForm" novalidate>
+      <h2 id="formTitle">Add New Project</h2>
+      <p class="note" style="margin:4px 0 0">It will show in your shop app after saving.</p>
+
+      <label class="f" for="fName">Project Name <span class="req">*</span></label>
+      <input class="in" id="fName" type="text" placeholder="Example: Ganpati Idol 6 inch" maxlength="120">
+
+      <div class="two">
+        <div>
+          <label class="f" for="fPrice">Selling Price ₹ <span class="req">*</span></label>
+          <input class="in" id="fPrice" type="number" inputmode="decimal" min="0" step="any" placeholder="499">
+        </div>
+        <div>
+          <label class="f" for="fMrp">MRP ₹ <span class="hint">(optional)</span></label>
+          <input class="in" id="fMrp" type="number" inputmode="decimal" min="0" step="any" placeholder="999">
+        </div>
+      </div>
+      <span class="off-badge hidden" id="offBadge"></span>
+
+      <label class="f" for="fCategory">Category</label>
+      <input class="in" id="fCategory" type="text" list="catList" placeholder="Example: Home Decor" maxlength="60">
+      <datalist id="catList">
+        <option value="Home Decor"></option><option value="God Idol"></option>
+        <option value="Keychain"></option><option value="Name Plate"></option>
+        <option value="Toy"></option><option value="Gift"></option>
+        <option value="Car Accessory"></option><option value="Festival"></option>
+        <option value="Other"></option>
+      </datalist>
+
+      <label class="f" for="fDesc">Description</label>
+      <textarea class="in" id="fDesc" placeholder="Size, colour, material, delivery time…" maxlength="1000"></textarea>
+
+      <label class="f">Project Photo</label>
+      <input type="file" id="fPhoto" accept="image/*" class="hidden">
+      <button class="photo-drop" id="photoDrop" type="button">
+        <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:var(--blue)"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>
+        <div class="big">Tap to upload photo</div>
+        <div class="small">Photo is compressed automatically, so saving is fast.</div>
+      </button>
+      <div class="hidden" id="photoBox">
+        <div class="photo-prev"><img id="photoImg" alt="Project photo preview"></div>
+        <div class="photo-actions">
+          <button class="btn btn-ghost" id="photoChange" type="button">Change Photo</button>
+          <button class="btn btn-del" id="photoRemove" type="button">Remove Photo</button>
+        </div>
+        <p class="note" id="photoSize" style="margin:9px 2px 0"></p>
+      </div>
+
+      <div class="err hidden" id="formErr" role="alert"></div>
+
+      <div class="form-actions">
+        <button class="btn btn-ghost btn-cancel" id="cancelBtn" type="button">Cancel</button>
+        <button class="btn btn-blue btn-save" id="saveBtn" type="submit">Save Project</button>
+      </div>
+    </form>
+
+    <div class="list-head"><h2>My Projects</h2><span class="count-pill" id="listCount">0</span></div>
+
+    <div class="search">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input class="in" id="searchIn" type="search" placeholder="Search project name or category">
+    </div>
+    <div class="chips" id="catChips"></div>
+
+    <div class="card loading hidden" id="listLoading"><div class="spin"></div>Loading projects…</div>
+    <div class="card empty hidden" id="listEmpty">
+      <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" style="color:var(--muted)"><path d="M12 2.5 21 7.5v9l-9 5-9-5v-9l9-5Z"/><path d="M3 7.5 12 12.5l9-5M12 12.5v9"/></svg>
+      <div class="big" id="emptyTitle">No projects yet</div>
+      <p class="note" id="emptyText" style="margin:0">Tap “Add New Project” above and add your first project with photo and price.</p>
+    </div>
+    <div class="grid" id="projGrid"></div>
+
+    <button class="link-btn" id="showSetup" type="button" style="margin-top:26px">Show setup SQL</button>
+  </section>
+
+  <!-- ================= CALCULATOR ================= -->
+  <section id="viewCalc" class="hidden">
+    <div class="calc-grid">
+      <div>
+        <div class="card calc-card">
+          <h2>Upload 3D File — Auto Scan</h2>
+          <p class="note" style="margin:0 0 14px">Bambu Lab A2L Combo • Surat DGVCL ₹8 / unit. STL and 3MF are estimated from model size. G-code from Bambu Studio gives exact grams and time.</p>
+          <div class="upload-zone" id="dropZone">
+            <button type="button" class="upload-btn" id="uploadBtn">Upload 3D File</button>
+            <input type="file" id="fileInput" accept="*/*" class="hidden">
+            <div class="scan-status hidden" id="scanStatus" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+
+        <div class="card calc-card">
+          <h2>Print Details</h2>
+          <div class="two">
+            <div>
+              <label class="f" for="cTime">Print time</label>
+              <div class="unit-wrap"><input class="in" id="cTime" type="number" inputmode="decimal" min="0" step="0.5" value="5"><span class="unit">hours</span></div>
+            </div>
+            <div>
+              <label class="f" for="cGrams">Filament used</label>
+              <div class="unit-wrap"><input class="in" id="cGrams" type="number" inputmode="decimal" min="0" step="5" value="50"><span class="unit">grams</span></div>
+            </div>
+          </div>
+          <label class="f" for="cQty">How many pieces? <span class="hint">time and grams are for 1 piece</span></label>
+          <div class="unit-wrap"><input class="in" id="cQty" type="number" inputmode="numeric" min="1" step="1" value="1"><span class="unit">pieces</span></div>
+
+          <label class="f">Filament type</label>
+          <div class="chips" id="filamentChips" style="margin-bottom:2px"></div>
+        </div>
+
+        <div class="card calc-card">
+          <h2>Rates</h2>
+          <div class="two">
+            <div>
+              <label class="f" for="cRate">Electricity (DGVCL)</label>
+              <div class="unit-wrap"><input class="in" id="cRate" type="number" inputmode="decimal" min="0" step="0.5" value="8"><span class="unit">₹ / unit</span></div>
+            </div>
+            <div>
+              <label class="f" for="cFilPrice">Filament price</label>
+              <div class="unit-wrap"><input class="in" id="cFilPrice" type="number" inputmode="decimal" min="0" step="50" value="1200"><span class="unit">₹ / kg</span></div>
+            </div>
+            <div>
+              <label class="f" for="cWatts">Printer power</label>
+              <div class="unit-wrap"><input class="in" id="cWatts" type="number" inputmode="decimal" min="0" step="10" value="150"><span class="unit">Watts</span></div>
+            </div>
+            <div>
+              <label class="f" for="cExtra">Other cost <span class="hint">packing etc.</span></label>
+              <div class="unit-wrap"><input class="in" id="cExtra" type="number" inputmode="decimal" min="0" step="10" value="0"><span class="unit">₹ / piece</span></div>
+            </div>
+            <div>
+              <label class="f" for="cFailure">Failure cost</label>
+              <div class="unit-wrap"><input class="in" id="cFailure" type="number" inputmode="decimal" min="0" step="5" value="10"><span class="unit">%</span></div>
+            </div>
+            <div>
+              <label class="f" for="cProfit">Profit</label>
+              <div class="unit-wrap"><input class="in" id="cProfit" type="number" inputmode="decimal" min="0" step="10" value="50"><span class="unit">%</span></div>
+            </div>
+          </div>
+          <p class="note" style="margin:14px 0 0">STL / 3MF estimate uses 15% infill, 2 walls, 0.2 mm layers. Electricity cost is small — correct grams matter most.</p>
+        </div>
+      </div>
+
+      <div class="calc-result">
+        <div class="result-card" aria-label="Calculation result">
+          <p class="r-label">Selling price (1 piece)</p>
+          <div class="selling" id="cSelling">₹0</div>
+          <p class="selling-note" id="cSellingNote"></p>
+          <div class="rrow"><span>Filament cost<span class="sub" id="cFilSub"></span></span><span class="val" id="cFilCost">₹0</span></div>
+          <div class="rrow"><span>Electricity cost<span class="sub" id="cElecSub"></span></span><span class="val" id="cElecCost">₹0</span></div>
+          <div class="rrow hidden" id="cExtraRow"><span>Other cost</span><span class="val" id="cExtraCost">₹0</span></div>
+          <div class="rrow" id="cFailureRow"><span>Failure cost<span class="sub" id="cFailureSub"></span></span><span class="val" id="cFailureCost">₹0</span></div>
+          <div class="rrow"><span><b>Total cost</b></span><span class="val" id="cTotalCost">₹0</span></div>
+          <div class="rrow"><span>Profit<span class="sub" id="cProfitSub"></span></span><span class="val" id="cProfitAmt">₹0</span></div>
+          <div class="rrow hidden" id="cGrandRow"><span id="cGrandLabel"><b>All pieces total</b></span><span class="val" id="cGrandPrice">₹0</span></div>
+          <button type="button" class="btn btn-orange" id="usePriceBtn">Use This Price in Add Project</button>
+          <button type="button" class="btn btn-ghost" id="copyCalcBtn" style="color:inherit;border-color:rgba(127,140,160,.6)">Copy Calculation</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div class="modal-bg hidden" id="delModal" role="dialog" aria-modal="true" aria-labelledby="delTitle">
+  <div class="modal">
+    <h3 id="delTitle">Delete this project?</h3>
+    <p id="delText">It will be removed from your shop app also.</p>
+    <div class="row">
+      <button class="btn btn-ghost" id="delCancel" type="button">Cancel</button>
+      <button class="btn btn-red" id="delConfirm" type="button">Yes, Delete</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast hidden" id="toast" role="status"></div>
+
+<script>
+(function(){
+  "use strict";
+  var SB_URL = "https://rsusurcmbmsoyybswauz.supabase.co";
+  var SB_KEY = "sb_publishable_j25Orxi9ykki3m3l_cLuyw_486hXTvW";
+
+  var SETUP_SQL = [
+    "-- Run this ONE time in Supabase SQL Editor.",
+    "-- After this, Admin works without password.",
+    "-- WARNING: anyone with the Admin link can add/edit/delete.",
+    "-- Do not share the Admin link.",
+    "",
+    "create table if not exists public.projects3d (",
+    "  id uuid primary key default gen_random_uuid(),",
+    "  name text not null,",
+    "  price numeric not null default 0,",
+    "  mrp numeric,",
+    "  category text,",
+    "  description text,",
+    "  image text,",
+    "  created_at timestamptz default now()",
+    ");",
+    "",
+    "alter table public.projects3d enable row level security;",
+    "",
+    'drop policy if exists "Public can view projects" on public.projects3d;',
+    'drop policy if exists "Admin can add projects" on public.projects3d;',
+    'drop policy if exists "Admin can edit projects" on public.projects3d;',
+    'drop policy if exists "Admin can delete projects" on public.projects3d;',
+    'drop policy if exists "Anyone can add projects" on public.projects3d;',
+    'drop policy if exists "Anyone can edit projects" on public.projects3d;',
+    'drop policy if exists "Anyone can delete projects" on public.projects3d;',
+    "",
+    'create policy "Public can view projects"',
+    "  on public.projects3d for select",
+    "  to anon, authenticated using (true);",
+    "",
+    'create policy "Anyone can add projects"',
+    "  on public.projects3d for insert",
+    "  to anon, authenticated with check (true);",
+    "",
+    'create policy "Anyone can edit projects"',
+    "  on public.projects3d for update",
+    "  to anon, authenticated using (true) with check (true);",
+    "",
+    'create policy "Anyone can delete projects"',
+    "  on public.projects3d for delete",
+    "  to anon, authenticated using (true);"
+  ].join("\n");
+
+  var projects = [], editingId = null, photoData = null;
+  var activeCat = "All", deleteId = null, tableMissing = false;
+
+  function $(id){ return document.getElementById(id); }
+  function esc(s){
+    return String(s == null ? "" : s)
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  }
+  function money(n){
+    var v = Number(n) || 0;
+    return "₹" + v.toLocaleString("en-IN", { maximumFractionDigits: (v % 1 ? 2 : 0) });
+  }
+  function offPct(price, mrp){
+    price = Number(price); mrp = Number(mrp);
+    if (!mrp || mrp <= price) return 0;
+    return Math.round((1 - price / mrp) * 100);
+  }
+  var toastTimer = null;
+  function toast(msg){
+    var t = $("toast"); t.textContent = msg; t.classList.remove("hidden");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.add("hidden"); }, 3400);
+  }
+  function showErr(el, msg){
+    if (!msg){ el.classList.add("hidden"); el.textContent = ""; return; }
+    el.textContent = msg; el.classList.remove("hidden");
+  }
+  function apiHeaders(extra){
+    var h = { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY };
+    if (extra) for (var k in extra) h[k] = extra[k];
+    return h;
+  }
+  function isTableMissing(status, data){
+    var s = "";
+    try { s = JSON.stringify(data || {}).toLowerCase(); } catch(e){}
+    return status === 404 || s.indexOf("pgrst205") > -1 || s.indexOf("42p01") > -1 ||
+      (s.indexOf("projects3d") > -1 && (s.indexOf("does not exist") > -1 || s.indexOf("schema cache") > -1 || s.indexOf("could not find") > -1));
+  }
+  function isPermissionError(status, data){
+    var s = "";
+    try { s = JSON.stringify(data || {}).toLowerCase(); } catch(e){}
+    return status === 401 || status === 403 || s.indexOf("row-level security") > -1 || s.indexOf("permission denied") > -1;
+  }
+  function apiErrorText(data, fallback){
+    if (data && (data.message || data.msg || data.error_description || data.error)){
+      return data.message || data.msg || data.error_description || data.error;
+    }
+    return fallback;
+  }
+
+  /* ---------- tabs ---------- */
+  function showTab(calc){
+    $("viewProjects").classList.toggle("hidden", calc);
+    $("viewCalc").classList.toggle("hidden", !calc);
+    $("tabProjects").classList.toggle("on", !calc);
+    $("tabCalc").classList.toggle("on", calc);
+    $("tabProjects").setAttribute("aria-selected", String(!calc));
+    $("tabCalc").setAttribute("aria-selected", String(calc));
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  $("tabProjects").addEventListener("click", function(){ showTab(false); });
+  $("tabCalc").addEventListener("click", function(){ showTab(true); });
+
+  /* ---------- setup SQL ---------- */
+  function showSetup(){
+    var slot = $("setupSlot");
+    slot.innerHTML = '<div class="card setup">' +
+      "<h3>One-time SQL update needed</h3>" +
+      "<p>Password is removed. Run this updated SQL <b>one time</b> so adding, editing and deleting projects works without login. After running it, tap Refresh.</p>" +
+      "<p><b>Warning:</b> after this, anyone who opens the Admin link can change your shop. Do not share the Admin link — keep it only on your phone.</p>" +
+      "<ol><li>Open your Supabase project</li><li>Go to <b>SQL Editor</b> → <b>New query</b></li><li>Paste this SQL and tap <b>Run</b></li><li>Come back here and tap Refresh</li></ol>" +
+      '<textarea readonly aria-label="Setup SQL">' + esc(SETUP_SQL) + "</textarea>" +
+      '<div class="row"><button class="btn btn-blue copy-sql" type="button">Copy SQL</button>' +
+      '<button class="btn btn-ghost close-sql" type="button">Close</button></div></div>';
+    slot.querySelector(".copy-sql").addEventListener("click", function(){
+      var ta = slot.querySelector("textarea");
+      function done(){ toast("SQL copied. Paste it in Supabase SQL Editor."); }
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(SETUP_SQL).then(done, function(){ ta.focus(); ta.select(); document.execCommand("copy"); done(); });
+      } else { ta.focus(); ta.select(); document.execCommand("copy"); done(); }
+    });
+    slot.querySelector(".close-sql").addEventListener("click", function(){ slot.innerHTML = ""; });
+    slot.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  $("showSetup").addEventListener("click", showSetup);
+
+  /* ---------- load + render ---------- */
+  function loadProjects(){
+    $("listLoading").classList.remove("hidden");
+    $("listEmpty").classList.add("hidden");
+    fetch(SB_URL + "/rest/v1/projects3d?select=id,name,price,mrp,category,description,image,created_at&order=created_at.desc", {
+      headers: apiHeaders()
+    }).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(data){
+        if (!r.ok){
+          if (isTableMissing(r.status, data)){
+            tableMissing = true; projects = []; renderAll(); showSetup();
+            toast("Setup needed — run the SQL one time");
+            return;
+          }
+          throw new Error(apiErrorText(data, "Could not load projects."));
+        }
+        tableMissing = false;
+        projects = Array.isArray(data) ? data : [];
+        renderAll();
+      });
+    }).catch(function(e){
+      toast(e.message || "Could not load projects. Check internet.");
+      renderAll();
+    }).then(function(){ $("listLoading").classList.add("hidden"); });
+  }
+  $("refreshBtn").addEventListener("click", function(){ loadProjects(); toast("Refreshing…"); });
+
+  function categories(){
+    var seen = {}, out = [];
+    projects.forEach(function(p){
+      var c = (p.category || "").trim();
+      if (c && !seen[c.toLowerCase()]){ seen[c.toLowerCase()] = 1; out.push(c); }
+    });
+    return out.sort();
+  }
+  function renderAll(){
+    $("statTotal").textContent = projects.length;
+    $("statCats").textContent = categories().length;
+    $("statPhotos").textContent = projects.filter(function(p){ return !!p.image; }).length;
+    $("listCount").textContent = projects.length;
+    renderChips(); renderGrid();
+  }
+  function renderChips(){
+    var cats = ["All"].concat(categories());
+    if (cats.indexOf(activeCat) === -1) activeCat = "All";
+    var box = $("catChips"); box.innerHTML = "";
+    if (cats.length < 2) return;
+    cats.forEach(function(c){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "chip" + (c === activeCat ? " on" : ""); b.textContent = c;
+      b.addEventListener("click", function(){ activeCat = c; renderChips(); renderGrid(); });
+      box.appendChild(b);
+    });
+  }
+  function visibleProjects(){
+    var q = $("searchIn").value.trim().toLowerCase();
+    return projects.filter(function(p){
+      if (activeCat !== "All" && (p.category || "").trim() !== activeCat) return false;
+      if (!q) return true;
+      return (p.name || "").toLowerCase().indexOf(q) > -1 ||
+             (p.category || "").toLowerCase().indexOf(q) > -1 ||
+             (p.description || "").toLowerCase().indexOf(q) > -1;
+    });
+  }
+  var cubeSVG = '<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" style="color:var(--muted)"><path d="M12 2.5 21 7.5v9l-9 5-9-5v-9l9-5Z"/><path d="M3 7.5 12 12.5l9-5M12 12.5v9"/></svg>';
+  function renderGrid(){
+    var list = visibleProjects(), grid = $("projGrid"), empty = $("listEmpty");
+    grid.innerHTML = "";
+    if (!list.length){
+      empty.classList.remove("hidden");
+      if (projects.length){
+        $("emptyTitle").textContent = "No project found";
+        $("emptyText").textContent = "Try a different search or category.";
+      } else {
+        $("emptyTitle").textContent = "No projects yet";
+        $("emptyText").textContent = tableMissing
+          ? "First run the setup SQL above, then tap Refresh."
+          : "Tap “Add New Project” above and add your first project with photo and price.";
+      }
+      return;
+    }
+    empty.classList.add("hidden");
+    list.forEach(function(p){
+      var off = offPct(p.price, p.mrp);
+      var card = document.createElement("article");
+      card.className = "card proj";
+      card.innerHTML =
+        '<div class="thumb">' + (p.image ? '<img alt="' + esc(p.name) + '" src="' + esc(p.image) + '">' : cubeSVG) + "</div>" +
+        '<div class="body">' +
+          (p.category ? '<div class="cat">' + esc(p.category) + "</div>" : "") +
+          "<h3>" + esc(p.name) + "</h3>" +
+          (p.description ? '<p class="desc">' + esc(p.description) + "</p>" : "") +
+          '<div class="price-row"><span class="price">' + money(p.price) + "</span>" +
+            (off ? '<span class="mrp">' + money(p.mrp) + '</span><span class="off">' + off + "% OFF</span>" : "") +
+          "</div>" +
+          '<div class="proj-actions"><button class="btn btn-edit" type="button">Edit</button>' +
+          '<button class="btn btn-del" type="button">Delete</button></div>' +
+        "</div>";
+      card.querySelector(".btn-edit").addEventListener("click", function(){ startEdit(p); });
+      card.querySelector(".btn-del").addEventListener("click", function(){
+        deleteId = p.id;
+        $("delText").textContent = "“" + p.name + "” will be removed from your shop app also.";
+        $("delModal").classList.remove("hidden");
+      });
+      grid.appendChild(card);
+    });
+  }
+  $("searchIn").addEventListener("input", renderGrid);
+
+  /* ---------- add / edit form ---------- */
+  function openForm(){
+    $("projForm").classList.remove("hidden");
+    $("projForm").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function closeForm(){
+    $("projForm").classList.add("hidden");
+    editingId = null; photoData = null;
+    $("fName").value = ""; $("fPrice").value = ""; $("fMrp").value = "";
+    $("fCategory").value = ""; $("fDesc").value = ""; $("fPhoto").value = "";
+    updatePhotoUI(); updateOffBadge(); showErr($("formErr"), "");
+    $("formTitle").textContent = "Add New Project";
+    $("saveBtn").textContent = "Save Project";
+  }
+  $("addBtn").addEventListener("click", function(){
+    if (tableMissing){ showSetup(); return; }
+    closeForm(); openForm();
+    setTimeout(function(){ $("fName").focus(); }, 350);
+  });
+  $("cancelBtn").addEventListener("click", closeForm);
+  function startEdit(p){
+    editingId = p.id;
+    $("fName").value = p.name || "";
+    $("fPrice").value = p.price == null ? "" : p.price;
+    $("fMrp").value = p.mrp == null ? "" : p.mrp;
+    $("fCategory").value = p.category || "";
+    $("fDesc").value = p.description || "";
+    photoData = p.image || null; $("fPhoto").value = "";
+    updatePhotoUI(); updateOffBadge(); showErr($("formErr"), "");
+    $("formTitle").textContent = "Edit Project";
+    $("saveBtn").textContent = "Save Changes";
+    openForm();
+  }
+  function updateOffBadge(){
+    var off = offPct($("fPrice").value, $("fMrp").value), b = $("offBadge");
+    if (off){ b.textContent = off + "% OFF will show in your shop"; b.classList.remove("hidden"); }
+    else b.classList.add("hidden");
+  }
+  $("fPrice").addEventListener("input", updateOffBadge);
+  $("fMrp").addEventListener("input", updateOffBadge);
+
+  function updatePhotoUI(){
+    var has = !!photoData;
+    $("photoDrop").classList.toggle("hidden", has);
+    $("photoBox").classList.toggle("hidden", !has);
+    if (has){
+      $("photoImg").src = photoData;
+      $("photoSize").textContent = "Compressed photo size: about " + Math.round(photoData.length * 0.75 / 1024) + " KB";
+    } else { $("photoImg").removeAttribute("src"); $("photoSize").textContent = ""; }
+  }
+  $("photoDrop").addEventListener("click", function(){ $("fPhoto").click(); });
+  $("photoChange").addEventListener("click", function(){ $("fPhoto").click(); });
+  $("photoRemove").addEventListener("click", function(){ photoData = null; $("fPhoto").value = ""; updatePhotoUI(); });
+  $("fPhoto").addEventListener("change", function(){
+    var file = this.files && this.files[0];
+    if (!file) return;
+    if (file.type.indexOf("image/") !== 0){ showErr($("formErr"), "Please select a photo file."); return; }
+    showErr($("formErr"), ""); toast("Compressing photo…");
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function(){
+      URL.revokeObjectURL(url);
+      var scale = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+      var canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      var quality = 0.78, data = canvas.toDataURL("image/jpeg", quality);
+      while (data.length > 420000 && quality > 0.4){ quality -= 0.12; data = canvas.toDataURL("image/jpeg", quality); }
+      photoData = data; updatePhotoUI(); toast("Photo ready");
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); showErr($("formErr"), "This photo could not be read. Please try another photo."); };
+    img.src = url;
+  });
+
+  $("projForm").addEventListener("submit", function(e){
+    e.preventDefault(); showErr($("formErr"), "");
+    var name = $("fName").value.trim();
+    var price = parseFloat($("fPrice").value);
+    var mrpRaw = $("fMrp").value.trim();
+    var mrp = mrpRaw === "" ? null : parseFloat(mrpRaw);
+    if (!name){ showErr($("formErr"), "Please write the project name."); $("fName").focus(); return; }
+    if (isNaN(price) || price < 0){ showErr($("formErr"), "Please write the selling price."); $("fPrice").focus(); return; }
+    if (mrp !== null && (isNaN(mrp) || mrp < 0)){ showErr($("formErr"), "MRP is not correct. Fix it or leave it empty."); $("fMrp").focus(); return; }
+    if (mrp !== null && mrp > 0 && mrp < price){ showErr($("formErr"), "MRP is less than selling price. MRP should be equal or more."); $("fMrp").focus(); return; }
+
+    var payload = { name: name, price: price, mrp: mrp,
+      category: $("fCategory").value.trim() || null,
+      description: $("fDesc").value.trim() || null,
+      image: photoData || null };
+    var btn = $("saveBtn"), isEdit = !!editingId;
+    btn.disabled = true; btn.textContent = "Saving…";
+    fetch(SB_URL + "/rest/v1/projects3d" + (isEdit ? "?id=eq." + encodeURIComponent(editingId) : ""), {
+      method: isEdit ? "PATCH" : "POST",
+      headers: apiHeaders({ "Content-Type": "application/json", "Prefer": "return=representation" }),
+      body: JSON.stringify(payload)
+    }).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(data){
+        if (!r.ok){
+          if (isTableMissing(r.status, data) || isPermissionError(r.status, data)){
+            tableMissing = isTableMissing(r.status, data);
+            showSetup();
+            throw new Error("One-time SQL update needed first — run the SQL shown above, then save again.");
+          }
+          throw new Error(apiErrorText(data, "Could not save. Please try again."));
+        }
+        if (isEdit && Array.isArray(data) && data.length === 0){
+          showSetup();
+          throw new Error("Save did not happen. Run the updated SQL above one time, then save again.");
+        }
+        closeForm();
+        toast(isEdit ? "Project updated — shop updated also" : "Project added — now showing in your shop");
+        loadProjects();
+      });
+    }).catch(function(err){
+      showErr($("formErr"), err.message || "Could not save. Check internet and try again.");
+    }).then(function(){
+      btn.disabled = false;
+      btn.textContent = editingId ? "Save Changes" : "Save Project";
+    });
+  });
+
+  /* ---------- delete ---------- */
+  $("delCancel").addEventListener("click", function(){ deleteId = null; $("delModal").classList.add("hidden"); });
+  $("delModal").addEventListener("click", function(e){ if (e.target === this){ deleteId = null; this.classList.add("hidden"); } });
+  $("delConfirm").addEventListener("click", function(){
+    if (!deleteId) return;
+    var btn = this; btn.disabled = true; btn.textContent = "Deleting…";
+    fetch(SB_URL + "/rest/v1/projects3d?id=eq." + encodeURIComponent(deleteId), {
+      method: "DELETE", headers: apiHeaders({ "Prefer": "return=representation" })
+    }).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(data){
+        if (!r.ok){
+          if (isTableMissing(r.status, data) || isPermissionError(r.status, data)){
+            showSetup();
+            throw new Error("Run the updated SQL above one time, then delete again.");
+          }
+          throw new Error(apiErrorText(data, "Could not delete. Please try again."));
+        }
+        if (Array.isArray(data) && data.length === 0){
+          showSetup();
+          throw new Error("Delete did not happen. Run the updated SQL above one time, then try again.");
+        }
+        if (editingId === deleteId) closeForm();
+        deleteId = null; $("delModal").classList.add("hidden");
+        toast("Project deleted"); loadProjects();
+      });
+    }).catch(function(e){ toast(e.message || "Could not delete. Check internet."); })
+    .then(function(){ btn.disabled = false; btn.textContent = "Yes, Delete"; });
+  });
+
+  /* ================= CALCULATOR ================= */
+  var filaments = [
+    { name: "PLA", price: 1200, density: 1.24 },
+    { name: "PETG", price: 1350, density: 1.27 },
+    { name: "ABS", price: 1200, density: 1.04 },
+    { name: "TPU", price: 1900, density: 1.21 }
+  ];
+  var selectedFilament = 0, calcFileName = "", lastCalc = null;
+
+  function cnum(id){
+    var v = parseFloat($(id).value);
+    return (isFinite(v) && v >= 0) ? v : 0;
+  }
+  function fmt2(n){ return "₹" + n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function fmtR(n){ return "₹" + Math.round(n).toLocaleString("en-IN"); }
+  function trimN(n, d){
+    var s = Number(n).toFixed(d);
+    if (s.indexOf(".") >= 0) s = s.replace(/0+$/, "").replace(/\.$/, "");
+    return s;
+  }
+  function fmtHours(h){
+    if (!isFinite(h) || h <= 0) return "0 min";
+    var totalMin = Math.round(h * 60);
+    if (totalMin < 60) return totalMin + " min";
+    var hh = Math.floor(totalMin / 60), mm = totalMin % 60;
+    return hh + " h" + (mm ? " " + mm + " min" : "");
+  }
+  function calcSettings(){
+    return {
+      rate: cnum("cRate"), watts: cnum("cWatts"), failure: cnum("cFailure"),
+      profit: cnum("cProfit"), extra: cnum("cExtra"), filPrice: cnum("cFilPrice"),
+      filament: filaments[selectedFilament],
+      infill: 15, walls: 2, layer: 0.2, flow: 10
+    };
+  }
+  function computeCalc(grams, hours, s){
+    var units = s.watts / 1000 * hours;
+    var elec = units * s.rate;
+    var fil = grams / 1000 * s.filPrice;
+    var subtotal = fil + elec + s.extra;
+    var failureAmt = subtotal * s.failure / 100;
+    var total = subtotal + failureAmt;
+    var profitAmt = total * s.profit / 100;
+    return { units: units, elec: elec, fil: fil, subtotal: subtotal,
+             failureAmt: failureAmt, total: total, profitAmt: profitAmt,
+             selling: total + profitAmt };
+  }
+  function estimateFromMesh(volumeMm3, surfaceMm2, heightMm, s){
+    var wallThickness = s.walls * 0.42;
+    var shell = Math.min(volumeMm3 * 0.95, surfaceMm2 * wallThickness);
+    var interior = Math.max(0, volumeMm3 - shell);
+    var filamentVol = shell + interior * s.infill / 100;
+    var grams = filamentVol / 1000 * s.filament.density;
+    var layers = heightMm > 0 ? heightMm / s.layer : 0;
+    var hours = (filamentVol / s.flow) / 3600 * 1.3 + layers * 1.5 / 3600;
+    return { grams: grams, hours: hours };
+  }
+  function buildFilamentChips(){
+    var box = $("filamentChips"); box.innerHTML = "";
+    filaments.forEach(function(f, i){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "chip" + (i === selectedFilament ? " on" : "");
+      b.textContent = f.name;
+      b.addEventListener("click", function(){
+        selectedFilament = i; $("cFilPrice").value = f.price;
+        buildFilamentChips(); calc();
+      });
+      box.appendChild(b);
+    });
+  }
+  function selectFilamentByName(name){
+    if (!name) return;
+    var up = String(name).toUpperCase();
+    for (var i = 0; i < filaments.length; i++){
+      if (up.indexOf(filaments[i].name) === 0){
+        selectedFilament = i; $("cFilPrice").value = filaments[i].price;
+        buildFilamentChips(); return;
+      }
+    }
+  }
+  function calc(){
+    var s = calcSettings();
+    var time = cnum("cTime"), grams = cnum("cGrams");
+    var qty = Math.max(1, Math.round(cnum("cQty")) || 1);
+    var r = computeCalc(grams, time, s);
+    lastCalc = { time: time, grams: grams, qty: qty, s: s, r: r };
+
+    $("cSelling").textContent = fmtR(r.selling);
+    var note = qty > 1
+      ? qty + " pieces total " + fmtR(r.selling * qty) + " (exact " + fmt2(r.selling * qty) + ")"
+      : "Exact calculation " + fmt2(r.selling) + " — rounded above.";
+    if (calcFileName) note = calcFileName + " • " + note;
+    $("cSellingNote").textContent = note;
+    $("cFilCost").textContent = fmt2(r.fil * qty);
+    $("cFilSub").textContent = trimN(grams, 1) + " g " + s.filament.name + " × " + fmtR(s.filPrice) + "/kg" + (qty > 1 ? " × " + qty + " pieces" : "");
+    $("cElecCost").textContent = fmt2(r.elec * qty);
+    $("cElecSub").textContent = trimN(r.units * qty, 3) + " units × " + fmt2(s.rate) + " (DGVCL Surat)";
+    $("cExtraRow").classList.toggle("hidden", !(s.extra > 0));
+    $("cExtraCost").textContent = fmt2(s.extra * qty);
+    $("cFailureRow").classList.toggle("hidden", !(s.failure > 0));
+    $("cFailureCost").textContent = fmt2(r.failureAmt * qty);
+    $("cFailureSub").textContent = trimN(s.failure, 1) + "% extra";
+    $("cTotalCost").textContent = fmt2(r.total * qty);
+    $("cProfitAmt").textContent = fmt2(r.profitAmt * qty);
+    $("cProfitSub").textContent = trimN(s.profit, 1) + "% profit";
+    $("cGrandRow").classList.toggle("hidden", !(qty > 1));
+    $("cGrandLabel").innerHTML = "<b>" + qty + " pieces total price</b>";
+    $("cGrandPrice").textContent = fmtR(r.selling * qty);
+  }
+  ["cTime","cGrams","cQty","cRate","cFilPrice","cWatts","cExtra","cFailure","cProfit"].forEach(function(id){
+    $(id).addEventListener("input", function(){
+      if (id === "cFilPrice") filaments[selectedFilament].price = cnum("cFilPrice");
+      calc();
+    });
+  });
+
+  $("usePriceBtn").addEventListener("click", function(){
+    if (!lastCalc) calc();
+    var price = Math.round(lastCalc.r.selling);
+    showTab(false);
+    if (editingId || $("projForm").classList.contains("hidden")) closeForm();
+    openForm();
+    $("fPrice").value = price;
+    if (calcFileName && !$("fName").value.trim()){
+      $("fName").value = calcFileName.replace(/\.(stl|3mf|gcode|gco|g)$/i, "").replace(/[-_]+/g, " ").trim();
+    }
+    if (!$("fDesc").value.trim()){
+      $("fDesc").value = "3D printed • " + trimN(lastCalc.grams, 1) + " g " + lastCalc.s.filament.name +
+        " • Print time " + fmtHours(lastCalc.time);
+    }
+    updateOffBadge();
+    toast("Price " + fmtR(price) + " filled. Add photo and tap Save Project.");
+    setTimeout(function(){ ($("fName").value ? $("fCategory") : $("fName")).focus(); }, 400);
+  });
+
+  $("copyCalcBtn").addEventListener("click", function(){
+    if (!lastCalc) return;
+    var L = lastCalc, s = L.s, r = L.r, lines = ["3D Print Calculation — Bambu Lab A2L Combo"];
+    if (calcFileName) lines.push("File: " + calcFileName);
+    lines.push("Print time: " + trimN(L.time, 2) + " hours, Filament: " + trimN(L.grams, 1) + " g " + s.filament.name + (L.qty > 1 ? ", Pieces: " + L.qty : ""));
+    lines.push("Filament cost: " + fmt2(r.fil * L.qty));
+    lines.push("Electricity cost: " + fmt2(r.elec * L.qty) + " (" + trimN(r.units * L.qty, 3) + " units × " + fmt2(s.rate) + " DGVCL Surat)");
+    if (s.extra > 0) lines.push("Other cost: " + fmt2(s.extra * L.qty));
+    if (s.failure > 0) lines.push("Failure cost (" + trimN(s.failure, 1) + "%): " + fmt2(r.failureAmt * L.qty));
+    lines.push("Total cost: " + fmt2(r.total * L.qty));
+    lines.push("Profit (" + trimN(s.profit, 1) + "%): " + fmt2(r.profitAmt * L.qty));
+    lines.push("Selling price: " + fmtR(r.selling) + (L.qty > 1 ? " per piece, total " + fmtR(r.selling * L.qty) : ""));
+    var text = lines.join("\n");
+    function done(){ toast("Calculation copied"); }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){ toast("Copy failed — take a screenshot"); });
+    } else toast("Copy failed — take a screenshot");
+  });
+
+  /* ---------- 3D file scanning (STL / 3MF / G-code) ---------- */
+  function meshStatsFromTriangles(tris){
+    /* tris: flat array [ax,ay,az,bx,by,bz,cx,cy,cz, ...] in mm */
+    var volume = 0, surface = 0;
+    var minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+    for (var i=0;i<tris.length;i+=9){
+      var ax=tris[i],ay=tris[i+1],az=tris[i+2],bx=tris[i+3],by=tris[i+4],bz=tris[i+5],cx=tris[i+6],cy=tris[i+7],cz=tris[i+8];
+      var ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az;
+      var nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+      surface += 0.5*Math.sqrt(nx*nx+ny*ny+nz*nz);
+      volume += (ax*(by*cz-bz*cy) - ay*(bx*cz-bz*cx) + az*(bx*cy-by*cx)) / 6;
+      if(ax<minX)minX=ax; if(bx<minX)minX=bx; if(cx<minX)minX=cx;
+      if(ay<minY)minY=ay; if(by<minY)minY=by; if(cy<minY)minY=cy;
+      if(az<minZ)minZ=az; if(bz<minZ)minZ=bz; if(cz<minZ)minZ=cz;
+      if(ax>maxX)maxX=ax; if(bx>maxX)maxX=bx; if(cx>maxX)maxX=cx;
+      if(ay>maxY)maxY=ay; if(by>maxY)maxY=by; if(cy>maxY)maxY=cy;
+      if(az>maxZ)maxZ=az; if(bz>maxZ)maxZ=bz; if(cz>maxZ)maxZ=cz;
+    }
+    return {
+      volumeMm3: Math.abs(volume),
+      surfaceMm2: surface,
+      triangles: tris.length/9,
+      dims: { x:maxX-minX, y:maxY-minY, z:maxZ-minZ }
+    };
+  }
+
+  function parseSTL(buffer){
+    var view = new DataView(buffer);
+    var isBinary = false, count = 0;
+    if (buffer.byteLength >= 84){
+      count = view.getUint32(80, true);
+      if (count > 0 && 84 + count*50 <= buffer.byteLength) isBinary = true;
+    }
+    var tris;
+    if (isBinary){
+      tris = new Float32Array(count*9);
+      var off = 84;
+      for (var t=0;t<count;t++){
+        var base = t*9;
+        for (var v=0;v<9;v++) tris[base+v] = view.getFloat32(off+12+v*4, true);
+        off += 50;
+      }
+    } else {
+      var text = new TextDecoder("utf-8").decode(buffer);
+      var verts = [];
+      var re = /vertex\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)/g, m;
+      while ((m = re.exec(text)) !== null){
+        verts.push(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]));
+      }
+      if (verts.length < 9) throw new Error("No model data found in this STL file.");
+      tris = verts;
+    }
+    var stats = meshStatsFromTriangles(tris);
+    if (!(stats.volumeMm3 > 0)) throw new Error("Model volume could not be read from this STL file.");
+    return stats;
+  }
+
+  /* ---- Minimal ZIP reader for 3MF (uses browser inflate) ---- */
+  function zipEntries(buffer){
+    var view = new DataView(buffer);
+    var bytes = new Uint8Array(buffer);
+    var eocd = -1;
+    var start = Math.max(0, buffer.byteLength - 65557);
+    for (var i=buffer.byteLength-22;i>=start;i--){
+      if (view.getUint32(i,true) === 0x06054b50){ eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("This 3MF file could not be opened.");
+    var total = view.getUint16(eocd+10, true);
+    var cdOff = view.getUint32(eocd+16, true);
+    var entries = [], pos = cdOff;
+    var decoder = new TextDecoder("utf-8");
+    for (var n=0;n<total;n++){
+      if (view.getUint32(pos,true) !== 0x02014b50) break;
+      var method = view.getUint16(pos+10, true);
+      var compSize = view.getUint32(pos+20, true);
+      var nameLen = view.getUint16(pos+28, true);
+      var extraLen = view.getUint16(pos+30, true);
+      var commentLen = view.getUint16(pos+32, true);
+      var localOff = view.getUint32(pos+42, true);
+      var name = decoder.decode(bytes.subarray(pos+46, pos+46+nameLen));
+      entries.push({ name:name, method:method, compSize:compSize, localOff:localOff });
+      pos += 46 + nameLen + extraLen + commentLen;
+    }
+    return entries;
+  }
+  function zipRead(buffer, entry){
+    var view = new DataView(buffer);
+    var bytes = new Uint8Array(buffer);
+    var pos = entry.localOff;
+    if (view.getUint32(pos,true) !== 0x04034b50) return Promise.reject(new Error("Bad entry in 3MF file."));
+    var nameLen = view.getUint16(pos+26, true);
+    var extraLen = view.getUint16(pos+28, true);
+    var dataStart = pos + 30 + nameLen + extraLen;
+    var comp = bytes.subarray(dataStart, dataStart + entry.compSize);
+    if (entry.method === 0) return Promise.resolve(comp.slice().buffer);
+    if (entry.method === 8){
+      if (typeof DecompressionStream === "undefined"){
+        return Promise.reject(new Error("This browser cannot open 3MF files. Please upload the STL or G-code file instead."));
+      }
+      var stream = new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      return new Response(stream).arrayBuffer();
+    }
+    return Promise.reject(new Error("Unsupported compression inside this 3MF file."));
+  }
+
+  function parse3MFModel(xmlText){
+    var doc = new DOMParser().parseFromString(xmlText, "text/xml");
+    var model = doc.getElementsByTagName("model")[0];
+    var unit = model ? (model.getAttribute("unit") || "millimeter") : "millimeter";
+    var unitScale = { millimeter:1, centimeter:10, inch:25.4, meter:1000, micron:0.001, foot:304.8 }[unit] || 1;
+
+    function tags(parent, name){
+      var out = [], all = parent.getElementsByTagName("*");
+      for (var i=0;i<all.length;i++){
+        var local = all[i].localName || all[i].tagName;
+        if (local === name) out.push(all[i]);
+      }
+      return out;
+    }
+    function parseTransform(str){
+      if (!str) return null;
+      var p = str.trim().split(/\s+/).map(parseFloat);
+      return p.length === 12 ? p : null;
+    }
+    function applyT(p, m){
+      if (!m) return p;
+      return [
+        m[0]*p[0] + m[3]*p[1] + m[6]*p[2] + m[9],
+        m[1]*p[0] + m[4]*p[1] + m[7]*p[2] + m[10],
+        m[2]*p[0] + m[5]*p[1] + m[8]*p[2] + m[11]
+      ];
+    }
+    function compose(a, b){ /* apply b first, then a */
+      if (!a) return b; if (!b) return a;
+      var r = new Array(12);
+      for (var col=0;col<3;col++){
+        for (var row=0;row<3;row++){
+          r[col*3+row] = a[row]*b[col*3] + a[3+row]*b[col*3+1] + a[6+row]*b[col*3+2];
+        }
+      }
+      r[9]  = a[0]*b[9] + a[3]*b[10] + a[6]*b[11] + a[9];
+      r[10] = a[1]*b[9] + a[4]*b[10] + a[7]*b[11] + a[10];
+      r[11] = a[2]*b[9] + a[5]*b[10] + a[8]*b[11] + a[11];
+      return r;
+    }
+
+    var objects = {};
+    tags(doc, "object").forEach(function(obj){
+      var id = obj.getAttribute("id");
+      if (!id) return;
+      var entry = { verts:null, tris:null, components:[] };
+      var mesh = tags(obj, "mesh")[0];
+      if (mesh){
+        var verts = [];
+        tags(mesh, "vertex").forEach(function(v){
+          verts.push([parseFloat(v.getAttribute("x"))||0, parseFloat(v.getAttribute("y"))||0, parseFloat(v.getAttribute("z"))||0]);
+        });
+        var tris = [];
+        tags(mesh, "triangle").forEach(function(t){
+          tris.push([parseInt(t.getAttribute("v1"),10), parseInt(t.getAttribute("v2"),10), parseInt(t.getAttribute("v3"),10)]);
+        });
+        entry.verts = verts; entry.tris = tris;
+      }
+      tags(obj, "component").forEach(function(c){
+        entry.components.push({ objectid:c.getAttribute("objectid"), transform:parseTransform(c.getAttribute("transform")) });
+      });
+      objects[id] = entry;
+    });
+
+    var flat = [];
+    function addObject(id, transform, depth){
+      var obj = objects[id];
+      if (!obj || depth > 10) return;
+      if (obj.verts && obj.tris){
+        var tv = obj.verts.map(function(p){
+          var q = applyT(p, transform);
+          return [q[0]*unitScale, q[1]*unitScale, q[2]*unitScale];
+        });
+        obj.tris.forEach(function(t){
+          var a=tv[t[0]], b=tv[t[1]], c=tv[t[2]];
+          if (a && b && c) flat.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
+        });
+      }
+      obj.components.forEach(function(c){
+        addObject(c.objectid, compose(transform, c.transform), depth+1);
+      });
+    }
+    var items = tags(doc, "item");
+    if (items.length){
+      items.forEach(function(item){
+        addObject(item.getAttribute("objectid"), parseTransform(item.getAttribute("transform")), 0);
+      });
+    } else {
+      Object.keys(objects).forEach(function(id){ addObject(id, null, 0); });
+    }
+    if (flat.length < 9) throw new Error("No model data found in this 3MF file.");
+    var stats = meshStatsFromTriangles(flat);
+    if (!(stats.volumeMm3 > 0)) throw new Error("Model volume could not be read from this 3MF file.");
+    return stats;
+  }
+
+  function parseTimeText(str){
+    if (!str) return 0;
+    str = String(str).trim();
+    var colon = str.match(/(\d+):(\d{1,2})(?::(\d{1,2}))?/);
+    var hasUnit = /[dhms]/i.test(str.replace(/min|sec|hour/gi,""));
+    if (colon && !hasUnit){
+      return (parseInt(colon[1],10) + parseInt(colon[2],10)/60 + (parseInt(colon[3]||"0",10))/3600);
+    }
+    var total = 0, found = false, m;
+    var re = /([\d.]+)\s*(d|days?|h|hours?|m|min(?:ute)?s?|s|sec(?:ond)?s?)/gi;
+    while ((m = re.exec(str)) !== null){
+      var v = parseFloat(m[1]), u = m[2].toLowerCase();
+      found = true;
+      if (u[0] === "d") total += v*24;
+      else if (u[0] === "h") total += v;
+      else if (u[0] === "m") total += v/60;
+      else total += v/3600;
+    }
+    return found ? total : 0;
+  }
+
+  function parseGcode(text){
+    var grams = 0, hours = 0, filamentType = "", exact = true, note = "";
+    var m;
+
+    /* Filament weight from slicer comments (Bambu / Orca / Prusa) */
+    var weightPatterns = [
+      /total filament weight \[g\]\s*[:=]\s*([\d.]+)/i,
+      /filament used \[g\]\s*=\s*([\d.,\s]+)/i,
+      /total filament used \[g\]\s*[:=]\s*([\d.,\s]+)/i,
+      /filament weight\s*[:=]\s*([\d.]+)\s*g/i
+    ];
+    for (var i=0;i<weightPatterns.length && !grams;i++){
+      m = text.match(weightPatterns[i]);
+      if (m) grams = m[1].split(/[,\s]+/).reduce(function(a,b){ return a + (parseFloat(b)||0); }, 0);
+    }
+    if (!grams){
+      m = text.match(/filament used \[cm3\]\s*=\s*([\d.,\s]+)/i);
+      if (m){
+        var cm3 = m[1].split(/[,\s]+/).reduce(function(a,b){ return a + (parseFloat(b)||0); }, 0);
+        grams = cm3 * calcSettings().filament.density;
+      }
+    }
+    if (!grams){
+      m = text.match(/(?:total )?filament (?:used|length) \[mm\]\s*[:=]\s*([\d.,\s]+)/i);
+      if (m){
+        var mm = m[1].split(/[,\s]+/).reduce(function(a,b){ return a + (parseFloat(b)||0); }, 0);
+        grams = mm * Math.PI * Math.pow(0.875,2) / 1000 * calcSettings().filament.density;
+      }
+    }
+
+    /* Print time from slicer comments */
+    var timePatterns = [
+      /total estimated time\s*[:=]\s*([^\n;]+)/i,
+      /estimated printing time \(normal mode\)\s*=\s*([^\n;]+)/i,
+      /estimated printing time\s*=\s*([^\n;]+)/i,
+      /model printing time\s*[:=]\s*([^\n;]+)/i,
+      /print time\s*[:=]\s*([^\n;]+)/i
+    ];
+    for (var j=0;j<timePatterns.length && !hours;j++){
+      m = text.match(timePatterns[j]);
+      if (m) hours = parseTimeText(m[1]);
+    }
+
+    m = text.match(/filament_type\s*=\s*([A-Za-z+]+)/i) || text.match(/filament type\s*[:=]\s*([A-Za-z+]+)/i);
+    if (m) filamentType = m[1];
+
+    /* Fallback: read the moves themselves */
+    var needGrams = !grams, needTime = !hours;
+    var dims = null;
+    if (needGrams || needTime){
+      exact = false;
+      var lines = text.split("\n");
+      var absE = true, lastE = 0, extrudedMm = 0;
+      var x=0,y=0,z=0, feed=1500, moveSeconds=0;
+      var minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=0;
+      for (var li=0;li<lines.length;li++){
+        var line = lines[li];
+        var semi = line.indexOf(";");
+        if (semi >= 0) line = line.slice(0, semi);
+        line = line.trim();
+        if (!line) continue;
+        if (line.indexOf("M82") === 0){ absE = true; continue; }
+        if (line.indexOf("M83") === 0){ absE = false; continue; }
+        if (line.indexOf("G92") === 0){
+          var ge = line.match(/E([-\d.]+)/);
+          if (ge) lastE = parseFloat(ge[1]);
+          continue;
+        }
+        if (/^G[0123]\b/.test(line)){
+          var nx=x, ny=y, nz=z, ne=null;
+          var mx=line.match(/\bX([-\d.]+)/), my=line.match(/\bY([-\d.]+)/),
+              mz=line.match(/\bZ([-\d.]+)/), me=line.match(/\bE([-\d.]+)/),
+              mf=line.match(/\bF([\d.]+)/);
+          if (mx) nx=parseFloat(mx[1]);
+          if (my) ny=parseFloat(my[1]);
+          if (mz) nz=parseFloat(mz[1]);
+          if (mf) feed=parseFloat(mf[1]);
+          if (me){
+            var eVal=parseFloat(me[1]);
+            var delta = absE ? (eVal-lastE) : eVal;
+            if (absE) lastE=eVal;
+            if (delta>0) extrudedMm+=delta;
+            ne=delta;
+          }
+          var dist=Math.sqrt((nx-x)*(nx-x)+(ny-y)*(ny-y)+(nz-z)*(nz-z));
+          if (dist>0 && feed>0) moveSeconds += dist/(feed/60);
+          if (ne!==null && ne>0){
+            if(nx<minX)minX=nx; if(nx>maxX)maxX=nx;
+            if(ny<minY)minY=ny; if(ny>maxY)maxY=ny;
+            if(nz>maxZ)maxZ=nz;
+          }
+          x=nx; y=ny; z=nz;
+        }
+      }
+      if (needGrams && extrudedMm>0){
+        grams = extrudedMm * Math.PI * Math.pow(0.875,2) / 1000 * calcSettings().filament.density * 0.98;
+      }
+      if (needTime && moveSeconds>0) hours = moveSeconds*1.15/3600;
+      if (isFinite(minX) && maxX>minX) dims = { x:maxX-minX, y:maxY-minY, z:maxZ };
+      note = "Values read from G-code moves";
+    } else {
+      var mz2 = text.match(/max_z_height\s*[:=]\s*([\d.]+)/i);
+      if (mz2) dims = { x:0, y:0, z:parseFloat(mz2[1]) };
+    }
+
+    if (!grams && !hours) throw new Error("No filament or time data found in this G-code file.");
+    return { grams:grams, hours:hours, exact:exact, filamentType:filamentType, dims:dims, note:note };
+  }
+
+  function scan3MF(buffer){
+    var entries = zipEntries(buffer);
+    function find(pred){ return entries.filter(pred)[0] || null; }
+    var gcodeEntry = find(function(e){ return /\.gcode$/i.test(e.name); });
+    var sliceEntry = find(function(e){ return /slice_info\.config$/i.test(e.name); });
+    var modelEntry = find(function(e){ return /\.model$/i.test(e.name); });
+
+    function fromModel(){
+      if (!modelEntry) return Promise.reject(new Error("No model found inside this 3MF file."));
+      return zipRead(buffer, modelEntry).then(function(buf){
+        var stats = parse3MFModel(new TextDecoder("utf-8").decode(buf));
+        return { kind:"mesh", volumeMm3:stats.volumeMm3, surfaceMm2:stats.surfaceMm2,
+                 triangles:stats.triangles, dims:stats.dims, exact:false, note:"" };
+      });
+    }
+    if (gcodeEntry){
+      return zipRead(buffer, gcodeEntry).then(function(buf){
+        var g = parseGcode(new TextDecoder("utf-8").decode(buf));
+        return { kind:"exact", grams:g.grams, hours:g.hours, exact:g.exact,
+                 filamentType:g.filamentType, dims:g.dims, note:"Sliced 3MF — exact values" };
+      }).catch(function(){ return fromModel(); });
+    }
+    if (sliceEntry){
+      return zipRead(buffer, sliceEntry).then(function(buf){
+        var xml = new TextDecoder("utf-8").decode(buf);
+        var grams = 0, m, re = /used_g="([\d.]+)"/g;
+        while ((m = re.exec(xml)) !== null) grams += parseFloat(m[1]) || 0;
+        var pred = xml.match(/key="prediction"\s+value="([\d.]+)"/);
+        var hours = pred ? parseFloat(pred[1])/3600 : 0;
+        if (grams > 0 || hours > 0){
+          return { kind:"exact", grams:grams, hours:hours, exact:true, note:"Sliced 3MF — exact values" };
+        }
+        return fromModel();
+      }).catch(function(){ return fromModel(); });
+    }
+    return fromModel();
+  }
+
+  function scanFile(file){
+    var ext = (file.name.split(".").pop() || "").toLowerCase();
+    if (["stl","3mf","gcode","gco","g"].indexOf(ext) < 0){
+      return Promise.reject(new Error('"' + file.name + '" is not supported. Please upload an STL, 3MF or G-code file.'));
+    }
+    return file.arrayBuffer().then(function(buffer){
+      if (ext === "stl"){
+        var stats = parseSTL(buffer);
+        return { kind:"mesh", volumeMm3:stats.volumeMm3, surfaceMm2:stats.surfaceMm2,
+                 triangles:stats.triangles, dims:stats.dims, exact:false, note:"" };
+      }
+      if (ext === "3mf") return scan3MF(buffer);
+      var g = parseGcode(new TextDecoder("utf-8").decode(buffer));
+      return { kind:"exact", grams:g.grams, hours:g.hours, exact:g.exact,
+               filamentType:g.filamentType, dims:(g.dims && g.dims.x>0 ? g.dims : null), note:g.note };
+    }).then(function(result){
+      result.name = file.name;
+      result.ext = ext === "gco" || ext === "g" ? "gcode" : ext;
+      result.size = file.size;
+      return result;
+    });
+  }
+
+  function setScanStatus(html, isErr){
+    var box = $("scanStatus");
+    box.classList.toggle("hidden", !html);
+    box.className = "scan-status" + (isErr ? " err" : "") + (html ? "" : " hidden");
+    box.innerHTML = html || "";
+  }
+  function handleCalcFile(file){
+    if (!file) return;
+    var btn = $("uploadBtn");
+    btn.disabled = true; btn.textContent = "Scanning…";
+    setScanStatus("Scanning <b>" + esc(file.name) + "</b>…", false);
+    setTimeout(function(){
+      scanFile(file).then(function(item){
+        if (item.filamentType) selectFilamentByName(item.filamentType);
+        var s = calcSettings(), grams, hours, exact;
+        if (item.kind === "mesh"){
+          var est = estimateFromMesh(item.volumeMm3, item.surfaceMm2, item.dims ? item.dims.z : 0, s);
+          grams = est.grams; hours = est.hours; exact = false;
+        } else { grams = item.grams || 0; hours = item.hours || 0; exact = item.exact !== false; }
+        $("cGrams").value = Math.round(grams * 10) / 10;
+        $("cTime").value = Math.round(hours * 100) / 100;
+        $("cQty").value = 1;
+        calcFileName = item.name;
+        calc();
+        var r = lastCalc.r;
+        var msg = "<b>" + esc(item.name) + "</b> scanned — " + trimN(grams, 1) + " g filament, " +
+          fmtHours(hours) + " print time" + (exact ? " (exact from sliced file)" : " (estimated from model size)") +
+          ".<br>Total cost <b>" + fmtR(r.total) + "</b> • Selling price <b>" + fmtR(r.selling) + "</b>.";
+        if (item.dims && item.dims.x > 0) msg += "<br>Size: " + trimN(item.dims.x, 1) + " × " + trimN(item.dims.y, 1) + " × " + trimN(item.dims.z, 1) + " mm";
+        if (!exact) msg += "<br>For exact grams and time, upload the sliced G-code from Bambu Studio.";
+        msg += "<br>Tap <b>Use This Price in Add Project</b> below to add it to your shop.";
+        setScanStatus(msg, false);
+        toast("File scanned — price ready");
+      }).catch(function(err){
+        setScanStatus(esc(err && err.message ? err.message : "File could not be scanned."), true);
+        toast("File could not be scanned");
+      }).then(function(){
+        btn.disabled = false; btn.textContent = "Upload 3D File";
+      });
+    }, 30);
+  }
+  $("uploadBtn").addEventListener("click", function(){ $("fileInput").click(); });
+  $("fileInput").addEventListener("change", function(e){
+    handleCalcFile(e.target.files && e.target.files[0]);
+    e.target.value = "";
+  });
+  var dropZone = $("dropZone");
+  ["dragenter","dragover","dragleave","drop"].forEach(function(ev){
+    dropZone.addEventListener(ev, function(e){ e.preventDefault(); });
+  });
+  dropZone.addEventListener("drop", function(e){
+    if (e.dataTransfer && e.dataTransfer.files.length) handleCalcFile(e.dataTransfer.files[0]);
+  });
+
+  buildFilamentChips();
+  calc();
+  loadProjects();
+})();
+</script>
+</body>
+</html>
