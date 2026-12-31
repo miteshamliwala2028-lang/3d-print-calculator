@@ -77,6 +77,12 @@
   .add-big{font-size:18px;padding:17px;border-radius:14px;box-shadow:var(--shadow)}
   .form-card{padding:20px 18px 22px;margin-top:14px}
   .form-card h2{margin:0;font-size:21px;font-weight:800}
+  .auto-zone{border:2px dashed var(--orange);border-radius:16px;background:var(--amber-bg);padding:16px 14px;margin-top:16px;text-align:center}
+  .auto-zone .auto-btn{font-size:18px;padding:16px 14px;border-radius:14px}
+  .auto-zone .note{margin:10px 2px 0}
+  .auto-status{margin-top:12px;border-radius:12px;padding:12px 14px;font-size:14.5px;font-weight:600;line-height:1.6;background:var(--card);border:1px solid var(--line);text-align:left;word-break:break-word}
+  .auto-status.err{background:var(--red-bg);border-color:var(--red);color:var(--red)}
+  .auto-status.ok{border-color:var(--green)}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .photo-drop{border:2px dashed var(--line);border-radius:14px;padding:18px 14px;text-align:center;background:var(--input);cursor:pointer;display:block;width:100%}
   .photo-drop .big{font-weight:800;font-size:16px;margin-top:8px}
@@ -193,6 +199,16 @@
       <h2 id="formTitle">Add New Project</h2>
       <p class="note" style="margin:4px 0 0">It will show in your shop app after saving.</p>
 
+      <div class="auto-zone" id="autoZone">
+        <button class="btn btn-orange auto-btn" id="autoUploadBtn" type="button">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0 4 4m-4-4L8 8"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          Upload 3D File — Auto Fill All
+        </button>
+        <input type="file" id="autoFileInput" accept=".stl,.3mf,.gcode,.gco,.g" class="hidden">
+        <p class="note">Select an STL, 3MF or G-code file — <b>name, category, size, grams, time, price, MRP and product photo</b> all fill in automatically. Then just tap <b>Save Project</b>.</p>
+        <div class="auto-status hidden" id="autoStatus" role="status" aria-live="polite"></div>
+      </div>
+
       <label class="f" for="fName">Project Name <span class="req">*</span></label>
       <input class="in" id="fName" type="text" placeholder="Example: Ganpati Idol 6 inch" maxlength="120">
 
@@ -215,6 +231,7 @@
         <option value="Keychain"></option><option value="Name Plate"></option>
         <option value="Toy"></option><option value="Gift"></option>
         <option value="Car Accessory"></option><option value="Festival"></option>
+        <option value="Functional"></option><option value="Figure"></option>
         <option value="Other"></option>
       </datalist>
 
@@ -618,6 +635,8 @@
     editingId = null; photoData = null;
     $("fName").value = ""; $("fPrice").value = ""; $("fMrp").value = "";
     $("fCategory").value = ""; $("fDesc").value = ""; $("fPhoto").value = "";
+    $("autoFileInput").value = "";
+    $("autoStatus").className = "auto-status hidden"; $("autoStatus").innerHTML = "";
     updatePhotoUI(); updateOffBadge(); showErr($("formErr"), "");
     $("formTitle").textContent = "Add New Project";
     $("saveBtn").textContent = "Save Project";
@@ -636,6 +655,8 @@
     $("fCategory").value = p.category || "";
     $("fDesc").value = p.description || "";
     photoData = p.image || null; $("fPhoto").value = "";
+    $("autoFileInput").value = "";
+    $("autoStatus").className = "auto-status hidden"; $("autoStatus").innerHTML = "";
     updatePhotoUI(); updateOffBadge(); showErr($("formErr"), "");
     $("formTitle").textContent = "Edit Project";
     $("saveBtn").textContent = "Save Changes";
@@ -966,6 +987,7 @@
     }
     var stats = meshStatsFromTriangles(tris);
     if (!(stats.volumeMm3 > 0)) throw new Error("Model volume could not be read from this STL file.");
+    stats.tris = tris;
     return stats;
   }
 
@@ -1110,6 +1132,7 @@
     if (flat.length < 9) throw new Error("No model data found in this 3MF file.");
     var stats = meshStatsFromTriangles(flat);
     if (!(stats.volumeMm3 > 0)) throw new Error("Model volume could not be read from this 3MF file.");
+    stats.tris = flat;
     return stats;
   }
 
@@ -1134,9 +1157,22 @@
     return found ? total : 0;
   }
 
+  function gcodeThumbnail(text){
+    /* Bambu / Orca embed a PNG (or JPG) preview in the G-code comments */
+    var best = "", bestJpg = false, m;
+    var re = /;\s*thumbnail(_JPG)?\s+begin\s+\d+x\d+[^\n]*\n([\s\S]*?);\s*thumbnail(?:_JPG)?\s+end/gi;
+    while ((m = re.exec(text)) !== null){
+      var b64 = m[2].replace(/[;\s]/g, "");
+      if (b64.length > best.length){ best = b64; bestJpg = !!m[1]; }
+    }
+    if (best.length < 200) return null;
+    return "data:image/" + (bestJpg ? "jpeg" : "png") + ";base64," + best;
+  }
+
   function parseGcode(text){
     var grams = 0, hours = 0, filamentType = "", exact = true, note = "";
     var m;
+    var thumbnail = gcodeThumbnail(text);
 
     /* Filament weight from slicer comments (Bambu / Orca / Prusa) */
     var weightPatterns = [
@@ -1180,15 +1216,17 @@
     m = text.match(/filament_type\s*=\s*([A-Za-z+]+)/i) || text.match(/filament type\s*[:=]\s*([A-Za-z+]+)/i);
     if (m) filamentType = m[1];
 
-    /* Fallback: read the moves themselves */
+    /* Read the moves themselves when values are missing, or when there is
+       no embedded thumbnail (moves are then drawn as the product photo) */
     var needGrams = !grams, needTime = !hours;
-    var dims = null;
-    if (needGrams || needTime){
-      exact = false;
+    var dims = null, toolpath = null;
+    if (needGrams || needTime || !thumbnail){
+      if (needGrams || needTime) exact = false;
       var lines = text.split("\n");
       var absE = true, lastE = 0, extrudedMm = 0;
       var x=0,y=0,z=0, feed=1500, moveSeconds=0;
       var minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=0;
+      var pathPts = [], pathStride = 1, pathCount = 0;
       for (var li=0;li<lines.length;li++){
         var line = lines[li];
         var semi = line.indexOf(";");
@@ -1224,6 +1262,17 @@
             if(nx<minX)minX=nx; if(nx>maxX)maxX=nx;
             if(ny<minY)minY=ny; if(ny>maxY)maxY=ny;
             if(nz>maxZ)maxZ=nz;
+            if (!thumbnail){
+              pathCount++;
+              if (pathCount % pathStride === 0){
+                pathPts.push(nx, ny, nz);
+                if (pathPts.length > 90000){
+                  var halved = [];
+                  for (var hp=0;hp<pathPts.length;hp+=6) halved.push(pathPts[hp], pathPts[hp+1], pathPts[hp+2]);
+                  pathPts = halved; pathStride *= 2;
+                }
+              }
+            }
           }
           x=nx; y=ny; z=nz;
         }
@@ -1233,14 +1282,16 @@
       }
       if (needTime && moveSeconds>0) hours = moveSeconds*1.15/3600;
       if (isFinite(minX) && maxX>minX) dims = { x:maxX-minX, y:maxY-minY, z:maxZ };
-      note = "Values read from G-code moves";
+      if (pathPts.length >= 6) toolpath = pathPts;
+      if (needGrams || needTime) note = "Values read from G-code moves";
     } else {
       var mz2 = text.match(/max_z_height\s*[:=]\s*([\d.]+)/i);
       if (mz2) dims = { x:0, y:0, z:parseFloat(mz2[1]) };
     }
 
     if (!grams && !hours) throw new Error("No filament or time data found in this G-code file.");
-    return { grams:grams, hours:hours, exact:exact, filamentType:filamentType, dims:dims, note:note };
+    return { grams:grams, hours:hours, exact:exact, filamentType:filamentType, dims:dims, note:note,
+             thumbnail:thumbnail, toolpath:toolpath };
   }
 
   function scan3MF(buffer){
@@ -1249,20 +1300,58 @@
     var gcodeEntry = find(function(e){ return /\.gcode$/i.test(e.name); });
     var sliceEntry = find(function(e){ return /slice_info\.config$/i.test(e.name); });
     var modelEntry = find(function(e){ return /\.model$/i.test(e.name); });
+    /* Bambu sliced 3MF keeps a plate preview PNG inside */
+    var pngs = entries.filter(function(e){ return /\.png$/i.test(e.name); });
+    pngs.sort(function(a, b){
+      function rank(e){
+        if (/plate_\d+\.png$/i.test(e.name)) return 0;
+        if (/thumbnail/i.test(e.name)) return 1;
+        return 2;
+      }
+      return rank(a) - rank(b) || b.compSize - a.compSize;
+    });
+    var thumbEntry = pngs[0] || null;
 
     function fromModel(){
       if (!modelEntry) return Promise.reject(new Error("No model found inside this 3MF file."));
       return zipRead(buffer, modelEntry).then(function(buf){
         var stats = parse3MFModel(new TextDecoder("utf-8").decode(buf));
         return { kind:"mesh", volumeMm3:stats.volumeMm3, surfaceMm2:stats.surfaceMm2,
-                 triangles:stats.triangles, dims:stats.dims, exact:false, note:"" };
+                 triangles:stats.triangles, dims:stats.dims, exact:false, note:"",
+                 tris:stats.tris };
+      });
+    }
+    function platePhoto(){
+      if (!thumbEntry) return Promise.resolve(null);
+      return zipRead(buffer, thumbEntry).then(function(buf){
+        return new Promise(function(resolve){
+          var reader = new FileReader();
+          reader.onload = function(){ resolve(reader.result); };
+          reader.onerror = function(){ resolve(null); };
+          reader.readAsDataURL(new Blob([buf], { type:"image/png" }));
+        });
+      }).catch(function(){ return null; });
+    }
+    /* Attach a product picture source to an exact (sliced) result:
+       plate PNG first, else the model mesh, else the G-code toolpath. */
+    function withPhoto(result){
+      if (result.thumbnail || result.toolpath) return Promise.resolve(result);
+      return platePhoto().then(function(photo){
+        if (photo){ result.thumbnail = photo; return result; }
+        if (!modelEntry) return result;
+        return fromModel().then(function(mesh){
+          result.tris = mesh.tris;
+          if (!result.dims || !(result.dims.x > 0)) result.dims = mesh.dims;
+          return result;
+        }).catch(function(){ return result; });
       });
     }
     if (gcodeEntry){
       return zipRead(buffer, gcodeEntry).then(function(buf){
         var g = parseGcode(new TextDecoder("utf-8").decode(buf));
-        return { kind:"exact", grams:g.grams, hours:g.hours, exact:g.exact,
-                 filamentType:g.filamentType, dims:g.dims, note:"Sliced 3MF — exact values" };
+        return withPhoto({ kind:"exact", grams:g.grams, hours:g.hours, exact:g.exact,
+                 filamentType:g.filamentType, dims:g.dims, note:"Sliced 3MF — exact values",
+                 thumbnail:g.thumbnail, toolpath:g.toolpath });
       }).catch(function(){ return fromModel(); });
     }
     if (sliceEntry){
@@ -1273,7 +1362,7 @@
         var pred = xml.match(/key="prediction"\s+value="([\d.]+)"/);
         var hours = pred ? parseFloat(pred[1])/3600 : 0;
         if (grams > 0 || hours > 0){
-          return { kind:"exact", grams:grams, hours:hours, exact:true, note:"Sliced 3MF — exact values" };
+          return withPhoto({ kind:"exact", grams:grams, hours:hours, exact:true, note:"Sliced 3MF — exact values" });
         }
         return fromModel();
       }).catch(function(){ return fromModel(); });
@@ -1290,12 +1379,14 @@
       if (ext === "stl"){
         var stats = parseSTL(buffer);
         return { kind:"mesh", volumeMm3:stats.volumeMm3, surfaceMm2:stats.surfaceMm2,
-                 triangles:stats.triangles, dims:stats.dims, exact:false, note:"" };
+                 triangles:stats.triangles, dims:stats.dims, exact:false, note:"",
+                 tris:stats.tris };
       }
       if (ext === "3mf") return scan3MF(buffer);
       var g = parseGcode(new TextDecoder("utf-8").decode(buffer));
       return { kind:"exact", grams:g.grams, hours:g.hours, exact:g.exact,
-               filamentType:g.filamentType, dims:(g.dims && g.dims.x>0 ? g.dims : null), note:g.note };
+               filamentType:g.filamentType, dims:(g.dims && g.dims.x>0 ? g.dims : null), note:g.note,
+               thumbnail:g.thumbnail, toolpath:g.toolpath };
     }).then(function(result){
       result.name = file.name;
       result.ext = ext === "gco" || ext === "g" ? "gcode" : ext;
@@ -1310,6 +1401,23 @@
     box.className = "scan-status" + (isErr ? " err" : "") + (html ? "" : " hidden");
     box.innerHTML = html || "";
   }
+  /* Put a scanned file into the calculator; returns grams/time/price */
+  function applyScanToCalc(item){
+    if (item.filamentType) selectFilamentByName(item.filamentType);
+    var s = calcSettings(), grams, hours, exact;
+    if (item.kind === "mesh"){
+      var est = estimateFromMesh(item.volumeMm3, item.surfaceMm2, item.dims ? item.dims.z : 0, s);
+      grams = est.grams; hours = est.hours; exact = false;
+    } else { grams = item.grams || 0; hours = item.hours || 0; exact = item.exact !== false; }
+    $("cGrams").value = Math.round(grams * 10) / 10;
+    $("cTime").value = Math.round(hours * 100) / 100;
+    $("cQty").value = 1;
+    calcFileName = item.name;
+    calc();
+    return { grams:grams, hours:hours, exact:exact,
+             price:Math.round(lastCalc.r.selling), total:lastCalc.r.total,
+             filament:lastCalc.s.filament.name };
+  }
   function handleCalcFile(file){
     if (!file) return;
     var btn = $("uploadBtn");
@@ -1317,17 +1425,8 @@
     setScanStatus("Scanning <b>" + esc(file.name) + "</b>…", false);
     setTimeout(function(){
       scanFile(file).then(function(item){
-        if (item.filamentType) selectFilamentByName(item.filamentType);
-        var s = calcSettings(), grams, hours, exact;
-        if (item.kind === "mesh"){
-          var est = estimateFromMesh(item.volumeMm3, item.surfaceMm2, item.dims ? item.dims.z : 0, s);
-          grams = est.grams; hours = est.hours; exact = false;
-        } else { grams = item.grams || 0; hours = item.hours || 0; exact = item.exact !== false; }
-        $("cGrams").value = Math.round(grams * 10) / 10;
-        $("cTime").value = Math.round(hours * 100) / 100;
-        $("cQty").value = 1;
-        calcFileName = item.name;
-        calc();
+        var applied = applyScanToCalc(item);
+        var grams = applied.grams, hours = applied.hours, exact = applied.exact;
         var r = lastCalc.r;
         var msg = "<b>" + esc(item.name) + "</b> scanned — " + trimN(grams, 1) + " g filament, " +
           fmtHours(hours) + " print time" + (exact ? " (exact from sliced file)" : " (estimated from model size)") +
@@ -1356,6 +1455,293 @@
   });
   dropZone.addEventListener("drop", function(e){
     if (e.dataTransfer && e.dataTransfer.files.length) handleCalcFile(e.dataTransfer.files[0]);
+  });
+
+  /* ================= AUTO FILL FROM 3D FILE (Add Project) ================= */
+  function setAutoStatus(html, kind){
+    var box = $("autoStatus");
+    box.className = "auto-status" + (kind ? " " + kind : "") + (html ? "" : " hidden");
+    box.innerHTML = html || "";
+  }
+  function prettyName(fileName){
+    var base = String(fileName || "").replace(/\.[^.]+$/, "")
+      .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
+      .replace(/\d+(?:\.\d+)?\s*mm(?![a-z])/gi, " ")
+      .replace(/(\d)([a-zA-Z])/g, "$1 $2")
+      .replace(/[-_.]+/g, " ");
+    var stop = { stl:1, "3mf":1, gcode:1, gco:1, pla:1, petg:1, abs:1, tpu:1,
+                 final:1, new:1, copy:1, sliced:1, plate:1, layer:1, print:1,
+                 mm:1, model:1, file:1 };
+    var words = base.split(/\s+/).filter(function(w){
+      if (!w) return false;
+      var lw = w.toLowerCase();
+      if (stop[lw]) return false;
+      if (/^v\d+$/i.test(w)) return false;
+      if (/^\d+(\.\d+)?mm$/i.test(w)) return false;
+      return true;
+    });
+    if (!words.length) return "3D Printed Project";
+    return words.map(function(w){
+      if (/^\d/.test(w)) return w;
+      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    }).join(" ").slice(0, 120);
+  }
+  function guessCategory(name){
+    var n = " " + String(name || "").toLowerCase() + " ";
+    var rules = [
+      [["ganpati","ganesh","shiva","mahadev","krishna","hanuman","laxmi","lakshmi","durga","idol","god","temple","buddha","jesus","murti"], "God Idol"],
+      [["keychain","key chain","keyring","key ring"], "Keychain"],
+      [["nameplate","name plate","door plate","house plate","number plate"], "Name Plate"],
+      [["diwali","christmas","rakhi","navratri","holi","eid","diya","lantern","festival"], "Festival"],
+      [["dashboard","car holder","car stand","car decor"], "Car Accessory"],
+      [["toy","dragon","dinosaur","doll","robot","pokemon","anime"], "Toy"],
+      [["figure","figurine","character","statue"], "Figure"],
+      [["gift","heart","love","anniversary","birthday","couple","photo frame"], "Gift"],
+      [["holder","stand","organizer","organiser","bracket","mount","hook","hanger","storage","box","tray","rack","dock"], "Functional"],
+      [["vase","pot","planter","lamp","decor","clock","wall art","showpiece","bowl","basket","flower","plant"], "Home Decor"]
+    ];
+    for (var i=0;i<rules.length;i++){
+      for (var j=0;j<rules[i][0].length;j++){
+        if (n.indexOf(rules[i][0][j]) > -1) return rules[i][1];
+      }
+    }
+    return "Home Decor";
+  }
+  function dimsText(item){
+    if (item.dims && item.dims.x > 0 && item.dims.y > 0){
+      return trimN(item.dims.x, 1) + " × " + trimN(item.dims.y, 1) + " × " + trimN(item.dims.z, 1) + " mm";
+    }
+    if (item.dims && item.dims.z > 0) return "Height " + trimN(item.dims.z, 1) + " mm";
+    return "";
+  }
+
+  /* ---- product photo: render the model itself on a canvas ---- */
+  function photoCanvas(){
+    var canvas = document.createElement("canvas");
+    canvas.width = 900; canvas.height = 900;
+    var ctx = canvas.getContext("2d");
+    var grad = ctx.createLinearGradient(0, 0, 0, 900);
+    grad.addColorStop(0, "#ffffff"); grad.addColorStop(1, "#edf2f7");
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 900, 900);
+    return { canvas:canvas, ctx:ctx };
+  }
+  function drawShadow(ctx, cx, cy, rx){
+    ctx.save();
+    ctx.translate(cx, cy); ctx.scale(1, 0.16);
+    var g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+    g.addColorStop(0, "rgba(15,23,42,0.28)");
+    g.addColorStop(1, "rgba(15,23,42,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function canvasJpeg(canvas){
+    var data = canvas.toDataURL("image/jpeg", 0.85);
+    if (data.length > 520000) data = canvas.toDataURL("image/jpeg", 0.68);
+    return data;
+  }
+  /* Isometric projection, Z up (how models sit on the printer) */
+  function project(x, y, z){
+    return [(x - y) * 0.8660254, (x + y) * 0.5 - z, x + y + z];
+  }
+  function renderMeshPhoto(tris){
+    var triCount = Math.floor(tris.length / 9);
+    if (triCount < 1) return null;
+    var stride = Math.max(1, Math.ceil(triCount / 50000));
+    /* Flip normals if the mesh winding is inward */
+    var signedVol = 0, i, t;
+    for (t=0;t<triCount;t+=stride){
+      i = t * 9;
+      signedVol += tris[i]   * (tris[i+4]*tris[i+8] - tris[i+5]*tris[i+7])
+                 - tris[i+1] * (tris[i+3]*tris[i+8] - tris[i+5]*tris[i+6])
+                 + tris[i+2] * (tris[i+3]*tris[i+7] - tris[i+4]*tris[i+6]);
+    }
+    var flip = signedVol < 0 ? -1 : 1;
+    var light = [-0.5, 0.28, 0.82];
+    var faces = [];
+    var minSx=Infinity, maxSx=-Infinity, minSy=Infinity, maxSy=-Infinity;
+    for (t=0;t<triCount;t+=stride){
+      i = t * 9;
+      var ax=tris[i],ay=tris[i+1],az=tris[i+2],
+          bx=tris[i+3],by=tris[i+4],bz=tris[i+5],
+          cx=tris[i+6],cy=tris[i+7],cz=tris[i+8];
+      var ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az;
+      var nx=(uy*vz-uz*vy)*flip, ny=(uz*vx-ux*vz)*flip, nz=(ux*vy-uy*vx)*flip;
+      var nl = Math.sqrt(nx*nx+ny*ny+nz*nz) || 1;
+      nx/=nl; ny/=nl; nz/=nl;
+      var dot = Math.max(0, nx*light[0] + ny*light[1] + nz*light[2]);
+      var pa=project(ax,ay,az), pb=project(bx,by,bz), pc=project(cx,cy,cz);
+      [pa,pb,pc].forEach(function(p){
+        if(p[0]<minSx)minSx=p[0]; if(p[0]>maxSx)maxSx=p[0];
+        if(p[1]<minSy)minSy=p[1]; if(p[1]>maxSy)maxSy=p[1];
+      });
+      faces.push({ a:pa, b:pb, c:pc, depth:(pa[2]+pb[2]+pc[2])/3,
+                   bright:0.4 + 0.72*dot, top:Math.max(0, nz) });
+    }
+    if (!faces.length || !(maxSx>minSx) || !(maxSy>minSy)) return null;
+    var pc2 = photoCanvas(), ctx = pc2.ctx;
+    var scale = Math.min(720/(maxSx-minSx), 680/(maxSy-minSy));
+    var offX = 450 - (minSx+maxSx)/2*scale;
+    var offY = 440 - (minSy+maxSy)/2*scale;
+    drawShadow(ctx, 450, offY + maxSy*scale + 14, (maxSx-minSx)*scale*0.44);
+    faces.sort(function(p, q){ return p.depth - q.depth; });
+    var stroke = triCount <= 6000;
+    faces.forEach(function(f){
+      var b = f.bright, topMix = f.top > 0.75 ? 0.35 : 0;
+      var r = Math.min(255, Math.round(249*b + 255*topMix));
+      var g = Math.min(255, Math.round(115*b + 186*topMix));
+      var bl = Math.min(255, Math.round(22*b + 116*topMix));
+      ctx.beginPath();
+      ctx.moveTo(offX + f.a[0]*scale, offY + f.a[1]*scale);
+      ctx.lineTo(offX + f.b[0]*scale, offY + f.b[1]*scale);
+      ctx.lineTo(offX + f.c[0]*scale, offY + f.c[1]*scale);
+      ctx.closePath();
+      ctx.fillStyle = "rgb(" + r + "," + g + "," + bl + ")";
+      ctx.fill();
+      if (stroke){ ctx.strokeStyle = "rgba(124,45,18,0.16)"; ctx.lineWidth = 1; ctx.stroke(); }
+    });
+    return canvasJpeg(pc2.canvas);
+  }
+  function renderToolpathPhoto(pts){
+    if (!pts || pts.length < 6) return null;
+    var minSx=Infinity, maxSx=-Infinity, minSy=Infinity, maxSy=-Infinity, i, p;
+    var projected = [];
+    for (i=0;i<pts.length;i+=3){
+      p = project(pts[i], pts[i+1], pts[i+2]);
+      projected.push(p);
+      if(p[0]<minSx)minSx=p[0]; if(p[0]>maxSx)maxSx=p[0];
+      if(p[1]<minSy)minSy=p[1]; if(p[1]>maxSy)maxSy=p[1];
+    }
+    if (!(maxSx>minSx) || !(maxSy>minSy)) return null;
+    var pc2 = photoCanvas(), ctx = pc2.ctx;
+    var scale = Math.min(720/(maxSx-minSx), 680/(maxSy-minSy));
+    var offX = 450 - (minSx+maxSx)/2*scale;
+    var offY = 440 - (minSy+maxSy)/2*scale;
+    drawShadow(ctx, 450, offY + maxSy*scale + 14, (maxSx-minSx)*scale*0.44);
+    ctx.strokeStyle = "rgba(234,88,12,0.8)";
+    ctx.lineWidth = 2.4; ctx.lineJoin = "round"; ctx.lineCap = "round";
+    ctx.beginPath();
+    var pen = false;
+    for (i=0;i<projected.length;i++){
+      var sx = offX + projected[i][0]*scale, sy = offY + projected[i][1]*scale;
+      if (i > 0){
+        var dx = pts[i*3]-pts[(i-1)*3], dy = pts[i*3+1]-pts[(i-1)*3+1], dz = pts[i*3+2]-pts[(i-1)*3+2];
+        if (dx*dx + dy*dy > 225 || Math.abs(dz) > 2) pen = false;
+      }
+      if (!pen){ ctx.moveTo(sx, sy); pen = true; } else ctx.lineTo(sx, sy);
+    }
+    ctx.stroke();
+    return canvasJpeg(pc2.canvas);
+  }
+  function processThumbnail(dataUrl){
+    return new Promise(function(resolve){
+      var img = new Image();
+      img.onload = function(){
+        try {
+          var pc2 = photoCanvas(), ctx = pc2.ctx;
+          var scale = Math.min(900/img.naturalWidth, 900/img.naturalHeight);
+          var w = img.naturalWidth*scale, h = img.naturalHeight*scale;
+          ctx.drawImage(img, (900-w)/2, (900-h)/2, w, h);
+          resolve(canvasJpeg(pc2.canvas));
+        } catch(e){ resolve(dataUrl); }
+      };
+      img.onerror = function(){ resolve(null); };
+      img.src = dataUrl;
+    });
+  }
+  function makeAutoPhoto(item){
+    try {
+      if (item.tris && item.tris.length >= 9){
+        var mesh = renderMeshPhoto(item.tris);
+        if (mesh) return Promise.resolve(mesh);
+      }
+      if (item.thumbnail) return processThumbnail(item.thumbnail);
+      if (item.toolpath){
+        var path = renderToolpathPhoto(item.toolpath);
+        if (path) return Promise.resolve(path);
+      }
+    } catch(e){ /* fall through to no photo */ }
+    return Promise.resolve(null);
+  }
+
+  var autoBtnHTML = $("autoUploadBtn").innerHTML;
+  function handleAutoFile(file){
+    if (!file) return;
+    var btn = $("autoUploadBtn");
+    btn.disabled = true; btn.textContent = "Scanning file…";
+    showErr($("formErr"), "");
+    setAutoStatus("Scanning <b>" + esc(file.name) + "</b> — filling all data and making the photo automatically…", "");
+    setTimeout(function(){
+      scanFile(file).then(function(item){
+        var applied = applyScanToCalc(item);
+        var name = prettyName(item.name);
+        var category = guessCategory(name + " " + item.name);
+        var price = applied.price;
+        var mrp = price > 0 ? Math.max(price + 1, Math.ceil(price * 1.5 / 10) * 10 - 1) : 0;
+        var size = dimsText(item);
+
+        $("fName").value = name;
+        $("fCategory").value = category;
+        if (price > 0) $("fPrice").value = price;
+        if (mrp > 0) $("fMrp").value = mrp;
+
+        var descParts = [];
+        if (size) descParts.push("Size: " + size);
+        descParts.push("Material: " + applied.filament);
+        if (applied.grams > 0) descParts.push("Weight: " + (applied.exact ? "" : "approx. ") + trimN(applied.grams, 1) + " g");
+        if (applied.hours > 0) descParts.push("Print time: " + fmtHours(applied.hours));
+        descParts.push("3D printed, made to order");
+        $("fDesc").value = descParts.join(" • ");
+
+        return makeAutoPhoto(item).then(function(photo){
+          var photoLine;
+          if (photo){
+            photoData = photo; updatePhotoUI();
+            $("photoSize").textContent = "Auto photo from your 3D file • about " +
+              Math.round(photo.length * 0.75 / 1024) + " KB. Use Change Photo below if you want your own photo instead.";
+            photoLine = "Photo: <b>made automatically</b> from the 3D model";
+          } else {
+            photoLine = "Photo: could not be made from this file — add one with <b>Tap to upload photo</b> below";
+          }
+          updateOffBadge();
+          var lines = [
+            "<b>Done — everything is filled in.</b> Check it, then tap <b>Save Project</b> below and it will show in your shop.",
+            "Name: <b>" + esc(name) + "</b> • Category: <b>" + esc(category) + "</b>"
+          ];
+          if (size) lines.push("Size: <b>" + esc(size) + "</b>");
+          lines.push("Filament: <b>" + trimN(applied.grams, 1) + " g " + esc(applied.filament) + "</b> • Print time: <b>" +
+            fmtHours(applied.hours) + "</b>" + (applied.exact ? " (exact, from the sliced file)" : " (estimated from model size)"));
+          if (price > 0){
+            lines.push("Price: <b>" + fmtR(price) + "</b> (from Calculator, cost " + fmtR(applied.total) +
+              " + profit) • MRP: <b>" + fmtR(mrp) + "</b>");
+          } else {
+            lines.push("Price could not be calculated — please write the Selling Price yourself.");
+          }
+          lines.push(photoLine);
+          if (!applied.exact) lines.push("For exact grams and time, upload the sliced G-code file from Bambu Studio.");
+          setAutoStatus(lines.join("<br>"), "ok");
+          toast("All filled in — tap Save Project");
+          $("autoZone").scrollIntoView({ behavior:"smooth", block:"start" });
+        });
+      }).catch(function(err){
+        setAutoStatus(esc(err && err.message ? err.message : "File could not be scanned. Please try an STL, 3MF or G-code file."), "err");
+        toast("File could not be scanned");
+      }).then(function(){
+        btn.disabled = false; btn.innerHTML = autoBtnHTML;
+      });
+    }, 30);
+  }
+  $("autoUploadBtn").addEventListener("click", function(){ $("autoFileInput").click(); });
+  $("autoFileInput").addEventListener("change", function(e){
+    handleAutoFile(e.target.files && e.target.files[0]);
+    e.target.value = "";
+  });
+  var autoZone = $("autoZone");
+  ["dragenter","dragover","dragleave","drop"].forEach(function(ev){
+    autoZone.addEventListener(ev, function(e){ e.preventDefault(); });
+  });
+  autoZone.addEventListener("drop", function(e){
+    if (e.dataTransfer && e.dataTransfer.files.length) handleAutoFile(e.dataTransfer.files[0]);
   });
 
   buildFilamentChips();
