@@ -1,0 +1,1630 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>3D Print Cost Calculator</title>
+<style>
+  :root{
+    --bg:#f4f5f4; --card:#ffffff; --ink:#14181a; --muted:#5f6b62;
+    --line:#e3e7e3; --green:#00a651; --green-dark:#007a3d; --green-soft:#e6f6ec;
+    --dark:#101613; --dark-ink:#ffffff; --amber:#9a6508; --amber-soft:#fdf3e0;
+    --red:#c0392b; --red-soft:#fdecea; --radius:18px;
+    --shadow:0 1px 3px rgba(16,24,20,.06),0 8px 24px rgba(16,24,20,.05);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c0f0d; --card:#171c19; --ink:#f2f5f2; --muted:#9aa79e;
+      --line:#2a332d; --green:#2bd97c; --green-dark:#2bd97c; --green-soft:#123324;
+      --dark:#e9f5ee; --dark-ink:#0d1510; --amber:#e0aa4e; --amber-soft:#33270f;
+      --red:#ff8a7a; --red-soft:#3a1712;
+      --shadow:0 1px 3px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    padding-bottom:calc(118px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:16px 14px 8px}
+  h1{font-size:clamp(26px,6vw,38px);line-height:1.12;margin:6px 0 6px;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:16px;line-height:1.45;margin:0 0 14px}
+  .printer-strip{
+    display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+    background:var(--dark);color:var(--dark-ink);border-radius:14px;
+    padding:12px 14px;font-size:15px;font-weight:600;margin-bottom:12px;
+  }
+  .printer-strip .dot{opacity:.45}
+  .printer-strip .price{color:var(--green);font-weight:800}
+  @media (prefers-color-scheme: dark){ .printer-strip .price{color:#007a3d} }
+  .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+  .tab-btn{
+    min-height:56px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);
+    color:var(--ink);font-size:18px;font-weight:800;cursor:pointer;box-shadow:var(--shadow);
+  }
+  .tab-btn.on{background:var(--green);border-color:var(--green);color:#fff}
+  @media (prefers-color-scheme: dark){ .tab-btn.on{color:#06130b} }
+  .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+  .inputs-col,.result-col{min-width:0;max-width:100%}
+  .card,details.extra{max-width:100%}
+  .row[hidden]{display:none}
+  @media (min-width:860px){
+    .layout{grid-template-columns:minmax(0,1.25fr) minmax(320px,.85fr)}
+    .result-col{position:sticky;top:16px}
+    body{padding-bottom:40px}
+    .bottom-bar{display:none}
+  }
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:18px 16px;margin-bottom:16px}
+  .card h2{font-size:20px;margin:0 0 6px;letter-spacing:-.01em}
+  .card .card-note{color:var(--muted);font-size:14.5px;line-height:1.5;margin:0 0 14px}
+  .step-head{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  .step-num{
+    flex:0 0 auto;width:36px;height:36px;border-radius:50%;
+    background:var(--green);color:#fff;font-weight:800;font-size:18px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  @media (prefers-color-scheme: dark){ .step-num{color:#06130b} }
+  .step-head h2{margin:0}
+  .step-note{color:var(--muted);font-size:14px;margin:0 0 14px 48px;line-height:1.4}
+  .field{margin-bottom:16px}
+  .field:last-child{margin-bottom:2px}
+  .field label{display:block;font-size:16px;font-weight:700;margin-bottom:4px}
+  .field .hint{font-size:13.5px;color:var(--muted);margin:0 0 8px;line-height:1.4}
+  .input-row{display:flex;gap:8px;align-items:stretch}
+  .stepper{
+    flex:0 0 52px;min-height:58px;border-radius:14px;border:1.5px solid var(--line);
+    background:var(--bg);color:var(--ink);font-size:26px;font-weight:700;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;user-select:none;
+  }
+  .stepper:active{background:var(--green-soft);border-color:var(--green)}
+  .input-box{
+    flex:1;display:flex;align-items:center;gap:6px;min-width:0;
+    border:1.5px solid var(--line);border-radius:14px;background:var(--card);padding:0 14px;min-height:58px;
+  }
+  .input-box:focus-within{border-color:var(--green);box-shadow:0 0 0 3px var(--green-soft)}
+  .input-box .prefix{font-size:19px;font-weight:700;color:var(--muted)}
+  .input-box input{
+    flex:1;width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);
+    font-size:22px;font-weight:800;text-align:center;padding:12px 0;font-variant-numeric:tabular-nums;
+    -moz-appearance:textfield;appearance:textfield;
+  }
+  .input-box input::-webkit-outer-spin-button,.input-box input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .input-box .unit{font-size:15px;font-weight:700;color:var(--muted);white-space:nowrap}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chip{
+    min-height:44px;padding:10px 16px;border-radius:999px;border:1.5px solid var(--line);
+    background:var(--card);color:var(--ink);font-size:15px;font-weight:700;cursor:pointer;
+  }
+  .chip:active{background:var(--green-soft)}
+  .chip.on{background:var(--green);border-color:var(--green);color:#fff}
+  @media (prefers-color-scheme: dark){ .chip.on{color:#06130b} }
+  .two{display:grid;grid-template-columns:1fr;gap:0}
+  @media (min-width:560px){ .two{grid-template-columns:1fr 1fr;gap:16px} .two .field{margin-bottom:16px} }
+  details.extra{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow);margin-bottom:16px;overflow:hidden}
+  details.extra summary{
+    min-height:58px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:14px 16px;font-size:17px;font-weight:800;cursor:pointer;list-style:none;
+  }
+  details.extra summary::-webkit-details-marker{display:none}
+  details.extra summary .chev{color:var(--muted);font-size:20px;transition:transform .2s}
+  details.extra[open] summary .chev{transform:rotate(180deg)}
+  .extra-body{padding:2px 16px 18px;border-top:1px solid var(--line)}
+  .extra-body>p{color:var(--muted);font-size:14.5px;line-height:1.5;margin:12px 0 16px}
+  .toggle-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+  .toggle-btn{
+    min-height:54px;border-radius:14px;border:1.5px solid var(--line);background:var(--bg);
+    color:var(--ink);font-size:17px;font-weight:800;cursor:pointer;
+  }
+  .toggle-btn.on{background:var(--green);border-color:var(--green);color:#fff}
+  @media (prefers-color-scheme: dark){ .toggle-btn.on{color:#06130b} }
+  /* Upload + file list */
+  .upload-zone{
+    border:2px dashed var(--green);border-radius:16px;background:var(--green-soft);
+    padding:18px 14px;text-align:center;
+  }
+  .upload-zone.drag{border-style:solid;background:var(--card)}
+  .upload-btn{
+    width:100%;min-height:64px;border:0;border-radius:14px;cursor:pointer;
+    background:var(--green);color:#fff;font-size:20px;font-weight:900;
+    display:flex;align-items:center;justify-content:center;gap:10px;
+  }
+  @media (prefers-color-scheme: dark){ .upload-btn{color:#06130b} }
+  .upload-btn:active{opacity:.85}
+  .upload-btn:disabled{opacity:.55}
+  .upload-note{font-size:14px;line-height:1.5;color:var(--ink);margin:12px 0 0}
+  .upload-note .muted{color:var(--muted)}
+  .scan-status{
+    margin-top:12px;border-radius:12px;padding:12px 14px;font-size:14.5px;line-height:1.55;
+    background:var(--bg);border:1px solid var(--line);text-align:left;word-break:break-word;
+  }
+  .scan-status.ok{border-color:var(--green)}
+  .scan-status.err{background:var(--red-soft);border-color:var(--red);color:var(--ink)}
+  .file-item{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;background:var(--card)}
+  .file-item.active{border-color:var(--green);box-shadow:0 0 0 2px var(--green-soft)}
+  .file-top{display:flex;align-items:flex-start;gap:10px}
+  .file-badge{
+    flex:0 0 auto;font-size:12px;font-weight:900;letter-spacing:.04em;
+    background:var(--dark);color:var(--dark-ink);border-radius:8px;padding:5px 8px;margin-top:2px;
+  }
+  .file-name{flex:1;min-width:0;font-size:16.5px;font-weight:800;line-height:1.3;word-break:break-word}
+  .file-meta{color:var(--muted);font-size:13.5px;line-height:1.5;margin-top:3px;word-break:break-word}
+  .file-nums{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+  @media (min-width:560px){ .file-nums{grid-template-columns:repeat(4,1fr)} }
+  .file-num{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:9px 10px}
+  .file-num .fn-label{font-size:12px;font-weight:700;color:var(--muted)}
+  .file-num .fn-val{font-size:17px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.25}
+  .file-num.sell .fn-val{color:var(--green-dark)}
+  .file-actions{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:12px}
+  .use-btn{
+    min-height:50px;border:0;border-radius:12px;cursor:pointer;
+    background:var(--green);color:#fff;font-size:16px;font-weight:800;padding:0 18px;
+  }
+  @media (prefers-color-scheme: dark){ .use-btn{color:#06130b} }
+  .del-btn{
+    min-height:50px;border-radius:12px;cursor:pointer;padding:0 18px;
+    border:1.5px solid var(--red);background:var(--card);color:var(--red);font-size:16px;font-weight:800;
+  }
+  .file-empty{
+    border:1.5px dashed var(--line);border-radius:16px;padding:20px 16px;text-align:center;
+    color:var(--muted);font-size:15px;line-height:1.55;
+  }
+  .file-totals{
+    display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;
+    background:var(--dark);color:var(--dark-ink);border-radius:14px;padding:14px;margin-top:4px;
+  }
+  .file-totals .ft-text{font-size:15px;line-height:1.5}
+  .file-totals .ft-text b{font-size:19px;font-variant-numeric:tabular-nums}
+  .file-totals .ft-btns{display:flex;gap:8px;flex-wrap:wrap}
+  .small-btn{
+    min-height:48px;border-radius:12px;cursor:pointer;padding:0 16px;
+    border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:15px;font-weight:800;
+  }
+  .small-btn.danger{border-color:var(--red);color:var(--red)}
+  /* Admin */
+  .admin-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+  @media (min-width:860px){ .admin-grid{grid-template-columns:1fr 1fr} }
+  .fil-row{
+    display:grid;grid-template-columns:minmax(0,1fr);gap:10px;
+    border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px;
+  }
+  .fil-row.active{border-color:var(--green);box-shadow:0 0 0 2px var(--green-soft)}
+  .fil-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .fil-head .fil-name{font-size:18px;font-weight:900}
+  .fil-use{
+    min-height:44px;border-radius:999px;cursor:pointer;padding:0 18px;
+    border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:15px;font-weight:800;
+  }
+  .fil-use.on{background:var(--green);border-color:var(--green);color:#fff}
+  @media (prefers-color-scheme: dark){ .fil-use.on{color:#06130b} }
+  .fil-inputs{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .fil-inputs label{font-size:13px;font-weight:700;color:var(--muted);display:block;margin-bottom:5px}
+  .fil-inputs .input-box{min-height:52px;padding:0 10px}
+  .fil-inputs .input-box input{font-size:19px;padding:9px 0}
+  /* Result */
+  .result-card{background:var(--dark);color:var(--dark-ink);border-radius:var(--radius);padding:20px 18px;box-shadow:var(--shadow);margin-bottom:16px}
+  .result-card .r-label{font-size:15px;font-weight:700;opacity:.75;margin:0}
+  .selling{font-size:clamp(42px,11vw,56px);font-weight:900;letter-spacing:-.03em;line-height:1.05;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+  .selling-note{font-size:14.5px;opacity:.75;margin:0 0 16px;line-height:1.45;word-break:break-word}
+  .bar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:rgba(127,140,132,.35);margin-bottom:14px}
+  .bar div{height:100%;min-width:0;transition:width .25s ease}
+  .bar .b-fil{background:#2bd97c}.bar .b-elec{background:#f5b942}.bar .b-fail{background:#e0655a}.bar .b-profit{background:#5aa9e6}.bar .b-other{background:#9a8ce0}
+  .rows{border-top:1px solid rgba(127,140,132,.35)}
+  .row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 0;border-bottom:1px solid rgba(127,140,132,.22);font-size:16px}
+  .row .r-name{display:flex;align-items:center;gap:8px;font-weight:600}
+  .swatch{width:12px;height:12px;border-radius:4px;flex:0 0 auto}
+  .row .r-sub{display:block;font-size:13px;opacity:.65;font-weight:500;margin-top:1px}
+  .row .r-val{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .row.total{font-size:18px}
+  .row.total .r-name,.row.total .r-val{font-weight:900}
+  .row.profit-row .r-val{color:#5aa9e6}
+  .copy-btn{
+    width:100%;min-height:58px;margin-top:16px;border:0;border-radius:14px;cursor:pointer;
+    background:var(--green);color:#fff;font-size:18px;font-weight:800;
+  }
+  @media (prefers-color-scheme: dark){ .copy-btn{color:#06130b} }
+  .copy-btn:active{opacity:.85}
+  .reset-btn{
+    width:100%;min-height:52px;border-radius:14px;cursor:pointer;margin-bottom:16px;
+    border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;font-weight:700;
+  }
+  .formula{font-size:15px;line-height:1.65;color:var(--ink)}
+  .formula p{margin:0 0 8px}
+  .formula .f-line{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-variant-numeric:tabular-nums;word-break:break-word}
+  .tip{background:var(--amber-soft);border-radius:14px;padding:13px 15px;font-size:14.5px;line-height:1.55;margin-bottom:16px}
+  .tip b{color:var(--amber)}
+  .bottom-bar{
+    position:fixed;left:0;right:0;bottom:0;z-index:20;
+    background:var(--card);border-top:1px solid var(--line);
+    padding:10px 14px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    display:flex;align-items:center;gap:12px;
+  }
+  .bottom-bar .bb-text{flex:1;min-width:0}
+  .bottom-bar .bb-label{font-size:13px;font-weight:700;color:var(--muted)}
+  .bottom-bar .bb-price{font-size:28px;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}
+  .bottom-bar .bb-btn{
+    flex:0 0 auto;min-height:54px;padding:0 22px;border:0;border-radius:14px;cursor:pointer;
+    background:var(--green);color:#fff;font-size:17px;font-weight:800;
+  }
+  @media (prefers-color-scheme: dark){ .bottom-bar .bb-btn{color:#06130b} }
+  .toast{
+    position:fixed;left:50%;bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translateX(-50%) translateY(16px);opacity:0;pointer-events:none;z-index:30;
+    background:var(--dark);color:var(--dark-ink);font-size:15px;font-weight:700;
+    padding:12px 18px;border-radius:999px;transition:opacity .25s,transform .25s;
+    max-width:92vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  @media (min-width:860px){ .bottom-bar{display:none} }
+  @media (prefers-reduced-motion: reduce){ *{transition:none!important} html{scroll-behavior:auto} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>What will this print cost?</h1>
+  <p class="sub">Upload a 3D file and the app scans it automatically — or enter print time and filament weight yourself. Electricity, filament, total cost and selling price are calculated instantly.</p>
+
+  <div class="printer-strip" aria-label="Printer details">
+    <span>Bambu Lab A2L Combo</span><span class="dot">•</span>
+    <span class="price" id="stripPrice">₹52,999</span><span class="dot">•</span>
+    <span>Surat — DGVCL power <span id="stripRate">₹8</span> / unit</span>
+  </div>
+
+  <div class="tabs" role="tablist" aria-label="App sections">
+    <button type="button" class="tab-btn on" id="tabCalc" role="tab" aria-selected="true">Calculator</button>
+    <button type="button" class="tab-btn" id="tabAdmin" role="tab" aria-selected="false">Admin</button>
+  </div>
+
+  <div id="viewCalc">
+  <div class="layout">
+    <div class="inputs-col">
+
+      <section class="card" aria-labelledby="uploadTitle">
+        <h2 id="uploadTitle">Upload 3D file — auto scan</h2>
+        <p class="card-note">Select your file. The app reads it on this device, fills print time and filament automatically, and adds it to <b>My Files</b> below with cost and selling price.</p>
+        <div class="upload-zone" id="dropZone">
+          <button type="button" class="upload-btn" id="uploadBtn">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+            Upload 3D File
+          </button>
+          <input type="file" id="fileInput" accept="*/*" multiple hidden />
+          <p class="upload-note"><b>STL</b> and <b>3MF</b> files are estimated from model size. <b>G-code</b> (sliced file from Bambu Studio) gives exact filament and time.<br><span class="muted" id="scanSettingsNote"></span></p>
+          <div class="scan-status" id="scanStatus" hidden role="status" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="filesTitle">
+        <h2 id="filesTitle">My Files <span id="fileCount"></span></h2>
+        <p class="card-note">Every uploaded file is listed here. Tap <b>Use in calculator</b> to load it, or <b>Delete</b> to remove it. Prices update automatically when you change Admin settings.</p>
+        <div id="fileList"></div>
+        <div class="file-empty" id="fileEmpty">No files yet.<br>Upload an STL, 3MF or G-code file above and it will appear here with its cost and selling price.</div>
+        <div class="file-totals" id="fileTotals" hidden>
+          <div class="ft-text" id="fileTotalsText"></div>
+          <div class="ft-btns">
+            <button type="button" class="small-btn" id="copyListBtn">Copy list</button>
+            <button type="button" class="small-btn danger" id="clearFilesBtn">Delete all</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="s1">
+        <div class="step-head"><span class="step-num">1</span><h2 id="s1">Print details</h2></div>
+        <p class="step-note">Filled automatically after upload. You can also type the time and grams shown in Bambu Studio.</p>
+
+        <div class="field">
+          <label for="time">Print time</label>
+          <p class="hint">How many hours will one print take?</p>
+          <div class="input-row">
+            <button type="button" class="stepper" data-target="time" data-delta="-0.5" aria-label="Decrease time">−</button>
+            <div class="input-box"><input id="time" type="number" inputmode="decimal" min="0" step="0.5" value="5"><span class="unit">hours</span></div>
+            <button type="button" class="stepper" data-target="time" data-delta="0.5" aria-label="Increase time">+</button>
+          </div>
+          <div class="chips" data-chips="time">
+            <button type="button" class="chip" data-value="1">1 hour</button>
+            <button type="button" class="chip" data-value="2">2 hours</button>
+            <button type="button" class="chip" data-value="5">5 hours</button>
+            <button type="button" class="chip" data-value="10">10 hours</button>
+            <button type="button" class="chip" data-value="24">24 hours</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="grams">Filament used</label>
+          <p class="hint">How many grams of filament will one print use?</p>
+          <div class="input-row">
+            <button type="button" class="stepper" data-target="grams" data-delta="-5" aria-label="Decrease grams">−</button>
+            <div class="input-box"><input id="grams" type="number" inputmode="decimal" min="0" step="5" value="50"><span class="unit">grams</span></div>
+            <button type="button" class="stepper" data-target="grams" data-delta="5" aria-label="Increase grams">+</button>
+          </div>
+          <div class="chips" data-chips="grams">
+            <button type="button" class="chip" data-value="10">10 g</button>
+            <button type="button" class="chip" data-value="25">25 g</button>
+            <button type="button" class="chip" data-value="50">50 g</button>
+            <button type="button" class="chip" data-value="100">100 g</button>
+            <button type="button" class="chip" data-value="250">250 g</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="qty">How many pieces?</label>
+          <p class="hint">The time and grams above are for one piece.</p>
+          <div class="input-row">
+            <button type="button" class="stepper" data-target="qty" data-delta="-1" aria-label="Decrease pieces">−</button>
+            <div class="input-box"><input id="qty" type="number" inputmode="numeric" min="1" step="1" value="1"><span class="unit">pieces</span></div>
+            <button type="button" class="stepper" data-target="qty" data-delta="1" aria-label="Increase pieces">+</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="s2">
+        <div class="step-head"><span class="step-num">2</span><h2 id="s2">Rates</h2></div>
+        <p class="step-note">Surat DGVCL rate ₹8 / unit is already set. Change any rate here or in Admin — both stay in sync.</p>
+
+        <div class="field">
+          <label>Filament type</label>
+          <p class="hint" id="densityHint"></p>
+          <div class="chips" id="filamentChips" style="margin-top:0"></div>
+        </div>
+
+        <div class="field">
+          <label for="rate">Electricity rate (DGVCL, Surat)</label>
+          <p class="hint">1 unit = 1 kWh. Set to ₹8 as per your bill.</p>
+          <div class="input-row">
+            <button type="button" class="stepper" data-target="rate" data-delta="-0.5" aria-label="Decrease electricity rate">−</button>
+            <div class="input-box"><span class="prefix">₹</span><input id="rate" type="number" inputmode="decimal" min="0" step="0.5" value="8"><span class="unit">/ unit</span></div>
+            <button type="button" class="stepper" data-target="rate" data-delta="0.5" aria-label="Increase electricity rate">+</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="filPrice">Filament price</label>
+          <p class="hint">Price of one 1 kg spool. Example ₹1,200 is set — enter your actual price.</p>
+          <div class="input-row">
+            <button type="button" class="stepper" data-target="filPrice" data-delta="-50" aria-label="Decrease filament price">−</button>
+            <div class="input-box"><span class="prefix">₹</span><input id="filPrice" type="number" inputmode="decimal" min="0" step="50" value="1200"><span class="unit">/ kg</span></div>
+            <button type="button" class="stepper" data-target="filPrice" data-delta="50" aria-label="Increase filament price">+</button>
+          </div>
+          <div class="chips" data-chips="filPrice">
+            <button type="button" class="chip" data-value="800">₹800</button>
+            <button type="button" class="chip" data-value="1000">₹1,000</button>
+            <button type="button" class="chip" data-value="1200">₹1,200</button>
+            <button type="button" class="chip" data-value="1500">₹1,500</button>
+            <button type="button" class="chip" data-value="2000">₹2,000</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="watts">Printer average power</label>
+          <p class="hint">Average watts the printer uses while printing. 150 W is set — you can change it.</p>
+          <div class="input-row">
+            <button type="button" class="stepper" data-target="watts" data-delta="-10" aria-label="Decrease watts">−</button>
+            <div class="input-box"><input id="watts" type="number" inputmode="decimal" min="0" step="10" value="150"><span class="unit">Watts</span></div>
+            <button type="button" class="stepper" data-target="watts" data-delta="10" aria-label="Increase watts">+</button>
+          </div>
+          <div class="chips" data-chips="watts">
+            <button type="button" class="chip" data-value="80">80 W</button>
+            <button type="button" class="chip" data-value="100">100 W</button>
+            <button type="button" class="chip" data-value="150">150 W</button>
+            <button type="button" class="chip" data-value="200">200 W</button>
+            <button type="button" class="chip" data-value="300">300 W</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="s3">
+        <div class="step-head"><span class="step-num">3</span><h2 id="s3">Failure and profit</h2></div>
+        <p class="step-note">Extra cost if a print fails, and how much profit you want on top.</p>
+
+        <div class="field">
+          <label for="failure">Failure cost</label>
+          <p class="hint">Sometimes a print fails — add extra % for that. Keep 0 if not needed.</p>
+          <div class="input-row">
+            <button type="button" class="stepper" data-target="failure" data-delta="-5" aria-label="Decrease failure percent">−</button>
+            <div class="input-box"><input id="failure" type="number" inputmode="decimal" min="0" step="5" value="10"><span class="unit">%</span></div>
+            <button type="button" class="stepper" data-target="failure" data-delta="5" aria-label="Increase failure percent">+</button>
+          </div>
+          <div class="chips" data-chips="failure">
+            <button type="button" class="chip" data-value="0">0%</button>
+            <button type="button" class="chip" data-value="5">5%</button>
+            <button type="button" class="chip" data-value="10">10%</button>
+            <button type="button" class="chip" data-value="20">20%</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="profit">Profit</label>
+          <p class="hint">How much % profit to add on total cost?</p>
+          <div class="input-row">
+            <button type="button" class="stepper" data-target="profit" data-delta="-10" aria-label="Decrease profit percent">−</button>
+            <div class="input-box"><input id="profit" type="number" inputmode="decimal" min="0" step="10" value="50"><span class="unit">%</span></div>
+            <button type="button" class="stepper" data-target="profit" data-delta="10" aria-label="Increase profit percent">+</button>
+          </div>
+          <div class="chips" data-chips="profit">
+            <button type="button" class="chip" data-value="0">0%</button>
+            <button type="button" class="chip" data-value="20">20%</button>
+            <button type="button" class="chip" data-value="30">30%</button>
+            <button type="button" class="chip" data-value="50">50%</button>
+            <button type="button" class="chip" data-value="100">100%</button>
+          </div>
+        </div>
+      </section>
+
+      <details class="extra">
+        <summary>Add extra cost? <span class="chev" aria-hidden="true">▾</span></summary>
+        <div class="extra-body">
+          <p>If the printer price (₹52,999) should also be recovered slowly from prints, select <b>Yes</b> here. A per-hour machine cost is added based on printer life. Packing or delivery cost can also be added here.</p>
+
+          <div class="field">
+            <label id="machineLabel">Add machine cost?</label>
+            <div class="toggle-row" role="group" aria-labelledby="machineLabel">
+              <button type="button" class="toggle-btn" id="machineYes">Yes, add it</button>
+              <button type="button" class="toggle-btn on" id="machineNo">No</button>
+            </div>
+          </div>
+
+          <div class="two">
+            <div class="field">
+              <label for="printerPrice">Printer price</label>
+              <div class="input-row">
+                <div class="input-box"><span class="prefix">₹</span><input id="printerPrice" type="number" inputmode="decimal" min="0" step="500" value="52999"></div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="lifeHours">Printer life</label>
+              <div class="input-row">
+                <div class="input-box"><input id="lifeHours" type="number" inputmode="decimal" min="1" step="500" value="5000"><span class="unit">hours</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="extraCost">Other cost (packing etc.)</label>
+            <p class="hint">Extra cost per piece. Keep 0 if none.</p>
+            <div class="input-row">
+              <button type="button" class="stepper" data-target="extraCost" data-delta="-10" aria-label="Decrease extra cost">−</button>
+              <div class="input-box"><span class="prefix">₹</span><input id="extraCost" type="number" inputmode="decimal" min="0" step="10" value="0"><span class="unit">/ piece</span></div>
+              <button type="button" class="stepper" data-target="extraCost" data-delta="10" aria-label="Increase extra cost">+</button>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <div class="tip"><b>Note:</b> Electricity cost in printing is very small — the main cost is filament. So correct grams matter most. For exact grams and time, upload the sliced G-code file from Bambu Studio.</div>
+    </div>
+
+    <div class="result-col" id="result">
+      <section class="result-card" aria-label="Calculation result">
+        <p class="r-label" id="sellingLabel">Selling price (1 piece)</p>
+        <div class="selling" id="sellingPrice">₹0</div>
+        <p class="selling-note" id="sellingNote"></p>
+
+        <div class="bar" aria-hidden="true">
+          <div class="b-fil" id="barFil"></div>
+          <div class="b-elec" id="barElec"></div>
+          <div class="b-other" id="barOther"></div>
+          <div class="b-fail" id="barFail"></div>
+          <div class="b-profit" id="barProfit"></div>
+        </div>
+
+        <div class="rows">
+          <div class="row">
+            <span class="r-name"><span class="swatch" style="background:#2bd97c"></span><span>Filament cost<span class="r-sub" id="filSub"></span></span></span>
+            <span class="r-val" id="filCost">₹0</span>
+          </div>
+          <div class="row">
+            <span class="r-name"><span class="swatch" style="background:#f5b942"></span><span>Electricity cost<span class="r-sub" id="elecSub"></span></span></span>
+            <span class="r-val" id="elecCost">₹0</span>
+          </div>
+          <div class="row" id="machineRow" hidden>
+            <span class="r-name"><span class="swatch" style="background:#9a8ce0"></span><span>Machine cost<span class="r-sub" id="machineSub"></span></span></span>
+            <span class="r-val" id="machineCost">₹0</span>
+          </div>
+          <div class="row" id="extraRow" hidden>
+            <span class="r-name"><span class="swatch" style="background:#9a8ce0"></span><span>Other cost</span></span>
+            <span class="r-val" id="extraCostVal">₹0</span>
+          </div>
+          <div class="row" id="failureRow">
+            <span class="r-name"><span class="swatch" style="background:#e0655a"></span><span>Failure cost<span class="r-sub" id="failureSub"></span></span></span>
+            <span class="r-val" id="failureCost">₹0</span>
+          </div>
+          <div class="row total">
+            <span class="r-name">Total cost</span>
+            <span class="r-val" id="totalCost">₹0</span>
+          </div>
+          <div class="row profit-row">
+            <span class="r-name"><span class="swatch" style="background:#5aa9e6"></span><span>Profit<span class="r-sub" id="profitSub"></span></span></span>
+            <span class="r-val" id="profitAmt">₹0</span>
+          </div>
+          <div class="row total" id="grandRow" hidden>
+            <span class="r-name" id="grandLabel">Price for all pieces</span>
+            <span class="r-val" id="grandPrice">₹0</span>
+          </div>
+        </div>
+
+        <button type="button" class="copy-btn" id="copyBtn">Copy calculation</button>
+      </section>
+
+      <details class="extra">
+        <summary>How is this calculated? <span class="chev" aria-hidden="true">▾</span></summary>
+        <div class="extra-body formula" id="formulaBox"></div>
+      </details>
+
+      <button type="button" class="reset-btn" id="resetBtn">Reset calculator</button>
+    </div>
+  </div>
+  </div>
+
+  <div id="viewAdmin" hidden>
+    <h2 style="font-size:24px;margin:2px 0 6px">Admin Settings</h2>
+    <p class="sub">Change rates and prices here. The calculator and My Files list update immediately.</p>
+    <div class="admin-grid">
+      <div>
+        <section class="card" aria-labelledby="adminPower">
+          <h2 id="adminPower">Electricity and printer</h2>
+          <p class="card-note">DGVCL rate, printer power and printer price.</p>
+          <div class="field">
+            <label for="aRate">Electricity rate (DGVCL, Surat)</label>
+            <div class="input-row">
+              <button type="button" class="stepper" data-target="aRate" data-delta="-0.5" aria-label="Decrease electricity rate">−</button>
+              <div class="input-box"><span class="prefix">₹</span><input id="aRate" type="number" inputmode="decimal" min="0" step="0.5" value="8"><span class="unit">/ unit</span></div>
+              <button type="button" class="stepper" data-target="aRate" data-delta="0.5" aria-label="Increase electricity rate">+</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="aWatts">Printer average power</label>
+            <div class="input-row">
+              <button type="button" class="stepper" data-target="aWatts" data-delta="-10" aria-label="Decrease watts">−</button>
+              <div class="input-box"><input id="aWatts" type="number" inputmode="decimal" min="0" step="10" value="150"><span class="unit">Watts</span></div>
+              <button type="button" class="stepper" data-target="aWatts" data-delta="10" aria-label="Increase watts">+</button>
+            </div>
+          </div>
+          <div class="two">
+            <div class="field">
+              <label for="aPrinterPrice">Printer price</label>
+              <div class="input-row">
+                <div class="input-box"><span class="prefix">₹</span><input id="aPrinterPrice" type="number" inputmode="decimal" min="0" step="500" value="52999"></div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="aLifeHours">Printer life</label>
+              <div class="input-row">
+                <div class="input-box"><input id="aLifeHours" type="number" inputmode="decimal" min="1" step="500" value="5000"><span class="unit">hours</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <label id="aMachineLabel">Add machine cost in every calculation?</label>
+            <div class="toggle-row" role="group" aria-labelledby="aMachineLabel" style="margin-bottom:2px">
+              <button type="button" class="toggle-btn" id="aMachineYes">Yes, add it</button>
+              <button type="button" class="toggle-btn on" id="aMachineNo">No</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="adminProfit">
+          <h2 id="adminProfit">Profit and failure</h2>
+          <p class="card-note">Default profit and failure percent for every calculation.</p>
+          <div class="field">
+            <label for="aProfit">Profit</label>
+            <div class="input-row">
+              <button type="button" class="stepper" data-target="aProfit" data-delta="-10" aria-label="Decrease profit percent">−</button>
+              <div class="input-box"><input id="aProfit" type="number" inputmode="decimal" min="0" step="10" value="50"><span class="unit">%</span></div>
+              <button type="button" class="stepper" data-target="aProfit" data-delta="10" aria-label="Increase profit percent">+</button>
+            </div>
+            <div class="chips" data-chips="aProfit">
+              <button type="button" class="chip" data-value="20">20%</button>
+              <button type="button" class="chip" data-value="30">30%</button>
+              <button type="button" class="chip" data-value="50">50%</button>
+              <button type="button" class="chip" data-value="100">100%</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="aFailure">Failure cost</label>
+            <div class="input-row">
+              <button type="button" class="stepper" data-target="aFailure" data-delta="-5" aria-label="Decrease failure percent">−</button>
+              <div class="input-box"><input id="aFailure" type="number" inputmode="decimal" min="0" step="5" value="10"><span class="unit">%</span></div>
+              <button type="button" class="stepper" data-target="aFailure" data-delta="5" aria-label="Increase failure percent">+</button>
+            </div>
+            <div class="chips" data-chips="aFailure">
+              <button type="button" class="chip" data-value="0">0%</button>
+              <button type="button" class="chip" data-value="5">5%</button>
+              <button type="button" class="chip" data-value="10">10%</button>
+              <button type="button" class="chip" data-value="20">20%</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div>
+        <section class="card" aria-labelledby="adminFilament">
+          <h2 id="adminFilament">Filament prices</h2>
+          <p class="card-note">Set price per kg for each filament. Tap <b>Use</b> to select it in the calculator. Density is used when scanning STL / 3MF files.</p>
+          <div id="adminFilaments"></div>
+        </section>
+
+        <section class="card" aria-labelledby="adminScan">
+          <h2 id="adminScan">File scan settings</h2>
+          <p class="card-note">Used to estimate filament and time from STL / 3MF files. G-code files already contain exact values, so these settings do not change G-code results.</p>
+          <div class="two">
+            <div class="field">
+              <label for="aInfill">Infill</label>
+              <div class="input-row">
+                <div class="input-box"><input id="aInfill" type="number" inputmode="decimal" min="0" max="100" step="5" value="15"><span class="unit">%</span></div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="aWalls">Wall lines</label>
+              <div class="input-row">
+                <div class="input-box"><input id="aWalls" type="number" inputmode="numeric" min="1" max="10" step="1" value="2"><span class="unit">walls</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="two">
+            <div class="field">
+              <label for="aLayer">Layer height</label>
+              <div class="input-row">
+                <div class="input-box"><input id="aLayer" type="number" inputmode="decimal" min="0.04" step="0.04" value="0.2"><span class="unit">mm</span></div>
+              </div>
+            </div>
+            <div class="field">
+              <label for="aFlow">Average print flow</label>
+              <p class="hint">Higher value = less estimated time.</p>
+              <div class="input-row">
+                <div class="input-box"><input id="aFlow" type="number" inputmode="decimal" min="1" step="1" value="10"><span class="unit">mm³/s</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <button type="button" class="reset-btn" id="resetAdminBtn">Reset all settings</button>
+        <button type="button" class="copy-btn" id="backCalcBtn" style="margin-top:0;margin-bottom:16px">Back to Calculator</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="bottom-bar">
+  <div class="bb-text">
+    <div class="bb-label" id="bbLabel">Selling price (1 piece)</div>
+    <div class="bb-price" id="bbPrice">₹0</div>
+  </div>
+  <button type="button" class="bb-btn" id="bbBtn">View result</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  "use strict";
+  var defaults = { time:5, grams:50, qty:1, rate:8, watts:150, failure:10, profit:50,
+                   printerPrice:52999, lifeHours:5000, extraCost:0,
+                   aInfill:15, aWalls:2, aLayer:0.2, aFlow:10 };
+  var filamentDefaults = [
+    { name:"PLA",  price:1200, density:1.24 },
+    { name:"PETG", price:1350, density:1.27 },
+    { name:"ABS",  price:1200, density:1.04 },
+    { name:"TPU",  price:1900, density:1.21 }
+  ];
+  var filaments = filamentDefaults.map(function(f){ return {name:f.name, price:f.price, density:f.density}; });
+  var selectedFilament = 0;
+  var machineOn = false;
+  var files = [];
+  var activeFileId = null;
+  var currentFileName = "";
+  var last = null;
+  var fileSeq = 0;
+
+  function el(id){ return document.getElementById(id); }
+  function num(id){
+    var v = parseFloat(el(id).value);
+    if (!isFinite(v) || v < 0) return 0;
+    return v;
+  }
+  function fmt(n){
+    return "₹" + n.toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+  }
+  function fmtRound(n){
+    return "₹" + Math.round(n).toLocaleString("en-IN");
+  }
+  function trim(n, digits){
+    var s = Number(n).toFixed(digits);
+    if (s.indexOf(".") >= 0) s = s.replace(/0+$/,"").replace(/\.$/,"");
+    return s;
+  }
+  function fmtHours(h){
+    if (!isFinite(h) || h <= 0) return "0 min";
+    var totalMin = Math.round(h * 60);
+    if (totalMin < 60) return totalMin + " min";
+    var hh = Math.floor(totalMin / 60), mm = totalMin % 60;
+    return hh + " h" + (mm ? " " + mm + " min" : "");
+  }
+  function fmtSize(bytes){
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024*1024) return trim(bytes/1024,1) + " KB";
+    return trim(bytes/1024/1024,2) + " MB";
+  }
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+
+  function settings(){
+    return {
+      rate:num("rate"), watts:num("watts"), failure:num("failure"), profit:num("profit"),
+      printerPrice:num("printerPrice"), lifeHours:num("lifeHours"), extra:num("extraCost"),
+      filPrice:num("filPrice"), filament:filaments[selectedFilament],
+      infill:Math.min(100,num("aInfill")), walls:Math.max(1,num("aWalls")||1),
+      layer:Math.max(0.04,num("aLayer")||0.2), flow:Math.max(1,num("aFlow")||10)
+    };
+  }
+
+  function compute(grams, hours, s){
+    var units = s.watts / 1000 * hours;
+    var elec = units * s.rate;
+    var fil = grams / 1000 * s.filPrice;
+    var machine = (machineOn && s.lifeHours > 0) ? s.printerPrice / s.lifeHours * hours : 0;
+    var subtotal = fil + elec + machine + s.extra;
+    var failureAmt = subtotal * s.failure / 100;
+    var total = subtotal + failureAmt;
+    var profitAmt = total * s.profit / 100;
+    var selling = total + profitAmt;
+    return { grams:grams, hours:hours, units:units, elec:elec, fil:fil, machine:machine,
+             extra:s.extra, subtotal:subtotal, failureAmt:failureAmt, total:total,
+             profitAmt:profitAmt, selling:selling };
+  }
+
+  /* Estimate grams + time from a mesh (STL / 3MF) */
+  function estimateFromMesh(volumeMm3, surfaceMm2, heightMm, s){
+    var wallThickness = s.walls * 0.42; /* mm, 0.42 line width per wall */
+    var shell = Math.min(volumeMm3 * 0.95, surfaceMm2 * wallThickness);
+    var interior = Math.max(0, volumeMm3 - shell);
+    var filamentVol = shell + interior * s.infill / 100; /* mm3 */
+    var grams = filamentVol / 1000 * s.filament.density;
+    var layers = heightMm > 0 ? heightMm / s.layer : 0;
+    var hours = (filamentVol / s.flow) / 3600 * 1.3 + layers * 1.5 / 3600;
+    return { grams:grams, hours:hours, filamentVol:filamentVol, layers:Math.round(layers) };
+  }
+
+  function fileValues(item, s){
+    if (item.kind === "mesh"){
+      var est = estimateFromMesh(item.volumeMm3, item.surfaceMm2, item.dims ? item.dims.z : 0, s);
+      return { grams:est.grams, hours:est.hours, exact:false };
+    }
+    return { grams:item.grams || 0, hours:item.hours || 0, exact:item.exact !== false };
+  }
+
+  function calc(){
+    var s = settings();
+    var time = num("time"), grams = num("grams");
+    var qty = Math.max(1, Math.round(num("qty")) || 1);
+    var r = compute(grams, time, s);
+    last = { time:time, grams:grams, qty:qty, s:s, r:r };
+
+    el("stripPrice").textContent = fmtRound(s.printerPrice);
+    el("stripRate").textContent = "₹" + trim(s.rate,2);
+    el("densityHint").textContent = s.filament.name + " selected • density " + trim(s.filament.density,2) + " g/cm³ • price set in Admin";
+    el("scanSettingsNote").textContent = "Estimate uses " + trim(s.infill,0) + "% infill, " + trim(s.walls,0) + " walls, " + trim(s.layer,2) + " mm layers, " + s.filament.name + " filament. Change these in Admin.";
+
+    el("sellingPrice").textContent = fmtRound(r.selling);
+    el("sellingLabel").textContent = "Selling price (1 piece)";
+    el("bbLabel").textContent = qty > 1 ? ("Selling price — " + qty + " pieces") : "Selling price (1 piece)";
+    el("bbPrice").textContent = fmtRound(r.selling * qty);
+    var note = qty > 1
+      ? ("1 piece " + fmtRound(r.selling) + " — " + qty + " pieces total " + fmtRound(r.selling * qty) + " (exact " + fmt(r.selling * qty) + ")")
+      : ("Exact calculation " + fmt(r.selling) + " — rounded above.");
+    if (currentFileName) note = currentFileName + " • " + note;
+    el("sellingNote").textContent = note;
+
+    el("filCost").textContent = fmt(r.fil * qty);
+    el("filSub").textContent = trim(grams,1) + " g " + s.filament.name + " × " + fmtRound(s.filPrice) + "/kg" + (qty>1 ? " × " + qty + " pieces" : "");
+    el("elecCost").textContent = fmt(r.elec * qty);
+    el("elecSub").textContent = trim(r.units * qty,3) + " units × " + fmt(s.rate) + " (DGVCL)" + (qty>1 ? " — " + qty + " pieces" : "");
+    el("machineRow").hidden = !(machineOn && r.machine > 0);
+    el("machineCost").textContent = fmt(r.machine * qty);
+    el("machineSub").textContent = fmtRound(s.printerPrice) + " ÷ " + trim(s.lifeHours,0) + " hours × " + trim(time,2) + " hours";
+    el("extraRow").hidden = !(s.extra > 0);
+    el("extraCostVal").textContent = fmt(s.extra * qty);
+    el("failureRow").hidden = !(s.failure > 0);
+    el("failureCost").textContent = fmt(r.failureAmt * qty);
+    el("failureSub").textContent = trim(s.failure,1) + "% extra";
+    el("totalCost").textContent = fmt(r.total * qty);
+    el("profitAmt").textContent = fmt(r.profitAmt * qty);
+    el("profitSub").textContent = trim(s.profit,1) + "% profit";
+    el("grandRow").hidden = !(qty > 1);
+    el("grandLabel").textContent = qty + " pieces total price";
+    el("grandPrice").textContent = fmtRound(r.selling * qty);
+
+    var whole = r.selling > 0 ? r.selling : 1;
+    el("barFil").style.width = (r.fil / whole * 100) + "%";
+    el("barElec").style.width = (r.elec / whole * 100) + "%";
+    el("barOther").style.width = ((r.machine + s.extra) / whole * 100) + "%";
+    el("barFail").style.width = (r.failureAmt / whole * 100) + "%";
+    el("barProfit").style.width = (r.profitAmt / whole * 100) + "%";
+
+    var f = "";
+    f += "<p>Calculation for 1 piece:</p>";
+    f += '<div class="f-line">Electricity: ' + trim(s.watts,0) + " Watts ÷ 1000 × " + trim(time,2) + " hours = <b>" + trim(r.units,3) + " units</b><br>" + trim(r.units,3) + " units × " + fmt(s.rate) + " = <b>" + fmt(r.elec) + "</b></div>";
+    f += '<div class="f-line">Filament: ' + trim(grams,1) + " g ÷ 1000 × " + fmtRound(s.filPrice) + "/kg = <b>" + fmt(r.fil) + "</b></div>";
+    if (machineOn && r.machine > 0) f += '<div class="f-line">Machine: ' + fmtRound(s.printerPrice) + " ÷ " + trim(s.lifeHours,0) + " hours × " + trim(time,2) + " hours = <b>" + fmt(r.machine) + "</b></div>";
+    if (s.extra > 0) f += '<div class="f-line">Other cost: <b>' + fmt(s.extra) + "</b></div>";
+    f += '<div class="f-line">All costs together: <b>' + fmt(r.subtotal) + "</b>" + (s.failure>0 ? "<br>Failure " + trim(s.failure,1) + "% added: + " + fmt(r.failureAmt) : "") + "<br>Total cost: <b>" + fmt(r.total) + "</b></div>";
+    f += '<div class="f-line">Profit ' + trim(s.profit,1) + "%: + " + fmt(r.profitAmt) + "<br>Selling price: <b>" + fmt(r.selling) + "</b> (rounded " + fmtRound(r.selling) + ")</div>";
+    if (qty > 1) f += '<div class="f-line">' + qty + " pieces total price: " + fmtRound(r.selling) + " × " + qty + " = <b>" + fmtRound(r.selling*qty) + "</b></div>";
+    el("formulaBox").innerHTML = f;
+
+    syncChips();
+    renderFiles();
+  }
+
+  function syncChips(){
+    var groups = document.querySelectorAll("[data-chips]");
+    for (var i=0;i<groups.length;i++){
+      var id = groups[i].getAttribute("data-chips");
+      var val = num(id);
+      var chips = groups[i].querySelectorAll(".chip");
+      for (var j=0;j<chips.length;j++){
+        chips[j].classList.toggle("on", parseFloat(chips[j].getAttribute("data-value")) === val);
+      }
+    }
+  }
+
+  /* ---------- My Files list ---------- */
+  function renderFiles(){
+    var s = settings();
+    var list = el("fileList");
+    list.innerHTML = "";
+    el("fileEmpty").hidden = files.length > 0;
+    el("fileTotals").hidden = files.length === 0;
+    el("fileCount").textContent = files.length ? "(" + files.length + ")" : "";
+    var totalCost = 0, totalSelling = 0;
+
+    files.forEach(function(item){
+      var v = fileValues(item, s);
+      var r = compute(v.grams, v.hours, s);
+      item._grams = v.grams; item._hours = v.hours; item._cost = r.total; item._selling = r.selling;
+      totalCost += r.total; totalSelling += r.selling;
+
+      var meta = [];
+      meta.push(fmtSize(item.size));
+      if (item.dims) meta.push(trim(item.dims.x,1) + " × " + trim(item.dims.y,1) + " × " + trim(item.dims.z,1) + " mm");
+      if (item.volumeMm3) meta.push("Model volume " + trim(item.volumeMm3/1000,1) + " cm³");
+      if (item.triangles) meta.push(item.triangles.toLocaleString("en-IN") + " triangles");
+      meta.push(v.exact ? "Exact values from sliced file" : "Estimated from model size");
+      if (item.note) meta.push(item.note);
+
+      var div = document.createElement("div");
+      div.className = "file-item" + (item.id === activeFileId ? " active" : "");
+      div.innerHTML =
+        '<div class="file-top"><span class="file-badge">' + esc(item.ext.toUpperCase()) + '</span>' +
+        '<div class="file-name">' + esc(item.name) + '<div class="file-meta">' + esc(meta.join(" • ")) + "</div></div></div>" +
+        '<div class="file-nums">' +
+          '<div class="file-num"><div class="fn-label">Filament</div><div class="fn-val">' + trim(v.grams,1) + ' g</div></div>' +
+          '<div class="file-num"><div class="fn-label">Print time</div><div class="fn-val">' + fmtHours(v.hours) + "</div></div>" +
+          '<div class="file-num"><div class="fn-label">Total cost</div><div class="fn-val">' + fmtRound(r.total) + "</div></div>" +
+          '<div class="file-num sell"><div class="fn-label">Selling price</div><div class="fn-val">' + fmtRound(r.selling) + "</div></div>" +
+        "</div>" +
+        '<div class="file-actions">' +
+          '<button type="button" class="use-btn">Use in calculator</button>' +
+          '<button type="button" class="del-btn">Delete</button>' +
+        "</div>";
+      div.querySelector(".use-btn").addEventListener("click", function(){ loadFile(item, true); });
+      div.querySelector(".del-btn").addEventListener("click", function(){
+        files = files.filter(function(x){ return x.id !== item.id; });
+        if (activeFileId === item.id){ activeFileId = null; currentFileName = ""; }
+        calc();
+        toast("Deleted: " + item.name);
+      });
+      list.appendChild(div);
+    });
+
+    if (files.length){
+      el("fileTotalsText").innerHTML = files.length + (files.length === 1 ? " file" : " files") +
+        " • Total cost <b>" + fmtRound(totalCost) + "</b> • Selling price <b>" + fmtRound(totalSelling) + "</b>";
+    }
+  }
+
+  function loadFile(item, scroll){
+    var s = settings();
+    var v = fileValues(item, s);
+    el("time").value = Math.round(v.hours * 100) / 100;
+    el("grams").value = Math.round(v.grams * 10) / 10;
+    el("qty").value = 1;
+    activeFileId = item.id;
+    currentFileName = item.name;
+    calc();
+    if (scroll){
+      el("result").scrollIntoView({behavior:"smooth", block:"start"});
+      toast("Loaded in calculator: " + item.name);
+    }
+  }
+
+  /* ---------- Tabs ---------- */
+  function showView(admin){
+    el("viewCalc").hidden = admin;
+    el("viewAdmin").hidden = !admin;
+    el("tabCalc").classList.toggle("on", !admin);
+    el("tabAdmin").classList.toggle("on", admin);
+    el("tabCalc").setAttribute("aria-selected", String(!admin));
+    el("tabAdmin").setAttribute("aria-selected", String(admin));
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
+  el("tabCalc").addEventListener("click", function(){ showView(false); });
+  el("tabAdmin").addEventListener("click", function(){ showView(true); });
+  el("backCalcBtn").addEventListener("click", function(){ showView(false); });
+
+  /* ---------- Filament selection + Admin rows ---------- */
+  function buildFilamentUI(){
+    var chips = el("filamentChips");
+    chips.innerHTML = "";
+    filaments.forEach(function(f, i){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip" + (i === selectedFilament ? " on" : "");
+      b.textContent = f.name;
+      b.addEventListener("click", function(){ selectFilament(i); });
+      chips.appendChild(b);
+    });
+
+    var wrap = el("adminFilaments");
+    wrap.innerHTML = "";
+    filaments.forEach(function(f, i){
+      var row = document.createElement("div");
+      row.className = "fil-row" + (i === selectedFilament ? " active" : "");
+      row.innerHTML =
+        '<div class="fil-head"><span class="fil-name">' + esc(f.name) + '</span>' +
+        '<button type="button" class="fil-use' + (i === selectedFilament ? " on" : "") + '">' + (i === selectedFilament ? "In use" : "Use") + "</button></div>" +
+        '<div class="fil-inputs">' +
+          '<div><label for="adminPrice' + f.name + '">Price per kg</label>' +
+          '<div class="input-box"><span class="prefix">₹</span><input id="adminPrice' + f.name + '" type="number" inputmode="decimal" min="0" step="50" value="' + f.price + '"><span class="unit">/ kg</span></div></div>' +
+          '<div><label for="adminDensity' + f.name + '">Density</label>' +
+          '<div class="input-box"><input id="adminDensity' + f.name + '" type="number" inputmode="decimal" min="0" step="0.01" value="' + f.density + '"><span class="unit">g/cm³</span></div></div>' +
+        "</div>";
+      row.querySelector(".fil-use").addEventListener("click", function(){ selectFilament(i); });
+      row.querySelector("#adminPrice" + f.name).addEventListener("input", function(e){
+        var v = parseFloat(e.target.value);
+        filaments[i].price = isFinite(v) && v >= 0 ? v : 0;
+        if (i === selectedFilament) el("filPrice").value = filaments[i].price;
+        calc();
+      });
+      row.querySelector("#adminDensity" + f.name).addEventListener("input", function(e){
+        var v = parseFloat(e.target.value);
+        filaments[i].density = isFinite(v) && v > 0 ? v : filaments[i].density;
+        calc();
+      });
+      wrap.appendChild(row);
+    });
+  }
+
+  function selectFilament(i){
+    selectedFilament = i;
+    el("filPrice").value = filaments[i].price;
+    buildFilamentUI();
+    calc();
+  }
+  function selectFilamentByName(name){
+    if (!name) return false;
+    var up = String(name).toUpperCase();
+    for (var i=0;i<filaments.length;i++){
+      if (up.indexOf(filaments[i].name) === 0){ selectFilament(i); return true; }
+    }
+    return false;
+  }
+
+  /* ---------- Sync calculator <-> Admin ---------- */
+  var syncPairs = [["rate","aRate"],["watts","aWatts"],["failure","aFailure"],["profit","aProfit"],
+                   ["printerPrice","aPrinterPrice"],["lifeHours","aLifeHours"]];
+  var pairOf = {};
+  syncPairs.forEach(function(p){ pairOf[p[0]] = p[1]; pairOf[p[1]] = p[0]; });
+
+  function onFieldInput(id){
+    if (pairOf[id]) el(pairOf[id]).value = el(id).value;
+    if (id === "filPrice"){
+      filaments[selectedFilament].price = num("filPrice");
+      var ap = el("adminPrice" + filaments[selectedFilament].name);
+      if (ap) ap.value = filaments[selectedFilament].price;
+    }
+    if (id === "time" || id === "grams"){ /* manual edit keeps file name until another file is loaded */ }
+    calc();
+  }
+  ["time","grams","qty","rate","filPrice","watts","failure","profit","printerPrice","lifeHours","extraCost",
+   "aRate","aWatts","aFailure","aProfit","aPrinterPrice","aLifeHours","aInfill","aWalls","aLayer","aFlow"
+  ].forEach(function(id){
+    el(id).addEventListener("input", function(){ onFieldInput(id); });
+    el(id).addEventListener("change", function(){ onFieldInput(id); });
+  });
+
+  document.querySelectorAll(".stepper").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var id = btn.getAttribute("data-target");
+      var delta = parseFloat(btn.getAttribute("data-delta"));
+      var min = id === "qty" ? 1 : 0;
+      el(id).value = Math.max(min, Math.round((num(id) + delta) * 100) / 100);
+      onFieldInput(id);
+    });
+  });
+  document.querySelectorAll("[data-chips] .chip").forEach(function(chip){
+    chip.addEventListener("click", function(){
+      var id = chip.parentElement.getAttribute("data-chips");
+      el(id).value = chip.getAttribute("data-value");
+      onFieldInput(id);
+    });
+  });
+
+  function setMachine(on){
+    machineOn = on;
+    el("machineYes").classList.toggle("on", on);
+    el("machineNo").classList.toggle("on", !on);
+    el("aMachineYes").classList.toggle("on", on);
+    el("aMachineNo").classList.toggle("on", !on);
+    calc();
+  }
+  el("machineYes").addEventListener("click", function(){ setMachine(true); });
+  el("machineNo").addEventListener("click", function(){ setMachine(false); });
+  el("aMachineYes").addEventListener("click", function(){ setMachine(true); });
+  el("aMachineNo").addEventListener("click", function(){ setMachine(false); });
+
+  var toastTimer = null;
+  function toast(msg){
+    var t = el("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+  }
+  function copyText(text, okMsg){
+    function done(){ toast(okMsg); }
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch(e){ toast("Copy failed — take a screenshot"); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else fallback();
+  }
+
+  /* ================= 3D FILE SCANNING ================= */
+
+  function meshStatsFromTriangles(tris){
+    /* tris: flat array [ax,ay,az,bx,by,bz,cx,cy,cz, ...] in mm */
+    var volume = 0, surface = 0;
+    var minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+    for (var i=0;i<tris.length;i+=9){
+      var ax=tris[i],ay=tris[i+1],az=tris[i+2],bx=tris[i+3],by=tris[i+4],bz=tris[i+5],cx=tris[i+6],cy=tris[i+7],cz=tris[i+8];
+      var ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az;
+      var nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+      surface += 0.5*Math.sqrt(nx*nx+ny*ny+nz*nz);
+      volume += (ax*(by*cz-bz*cy) - ay*(bx*cz-bz*cx) + az*(bx*cy-by*cx)) / 6;
+      if(ax<minX)minX=ax; if(bx<minX)minX=bx; if(cx<minX)minX=cx;
+      if(ay<minY)minY=ay; if(by<minY)minY=by; if(cy<minY)minY=cy;
+      if(az<minZ)minZ=az; if(bz<minZ)minZ=bz; if(cz<minZ)minZ=cz;
+      if(ax>maxX)maxX=ax; if(bx>maxX)maxX=bx; if(cx>maxX)maxX=cx;
+      if(ay>maxY)maxY=ay; if(by>maxY)maxY=by; if(cy>maxY)maxY=cy;
+      if(az>maxZ)maxZ=az; if(bz>maxZ)maxZ=bz; if(cz>maxZ)maxZ=cz;
+    }
+    return {
+      volumeMm3: Math.abs(volume),
+      surfaceMm2: surface,
+      triangles: tris.length/9,
+      dims: { x:maxX-minX, y:maxY-minY, z:maxZ-minZ }
+    };
+  }
+
+  function parseSTL(buffer){
+    var view = new DataView(buffer);
+    var isBinary = false, count = 0;
+    if (buffer.byteLength >= 84){
+      count = view.getUint32(80, true);
+      if (count > 0 && 84 + count*50 <= buffer.byteLength) isBinary = true;
+    }
+    var tris;
+    if (isBinary){
+      tris = new Float32Array(count*9);
+      var off = 84;
+      for (var t=0;t<count;t++){
+        var base = t*9;
+        for (var v=0;v<9;v++) tris[base+v] = view.getFloat32(off+12+v*4, true);
+        off += 50;
+      }
+    } else {
+      var text = new TextDecoder("utf-8").decode(buffer);
+      var verts = [];
+      var re = /vertex\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)/g, m;
+      while ((m = re.exec(text)) !== null){
+        verts.push(parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]));
+      }
+      if (verts.length < 9) throw new Error("No model data found in this STL file.");
+      tris = verts;
+    }
+    var stats = meshStatsFromTriangles(tris);
+    if (!(stats.volumeMm3 > 0)) throw new Error("Model volume could not be read from this STL file.");
+    return stats;
+  }
+
+  /* ---- Minimal ZIP reader for 3MF (uses browser inflate) ---- */
+  function zipEntries(buffer){
+    var view = new DataView(buffer);
+    var bytes = new Uint8Array(buffer);
+    var eocd = -1;
+    var start = Math.max(0, buffer.byteLength - 65557);
+    for (var i=buffer.byteLength-22;i>=start;i--){
+      if (view.getUint32(i,true) === 0x06054b50){ eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("This 3MF file could not be opened.");
+    var total = view.getUint16(eocd+10, true);
+    var cdOff = view.getUint32(eocd+16, true);
+    var entries = [], pos = cdOff;
+    var decoder = new TextDecoder("utf-8");
+    for (var n=0;n<total;n++){
+      if (view.getUint32(pos,true) !== 0x02014b50) break;
+      var method = view.getUint16(pos+10, true);
+      var compSize = view.getUint32(pos+20, true);
+      var nameLen = view.getUint16(pos+28, true);
+      var extraLen = view.getUint16(pos+30, true);
+      var commentLen = view.getUint16(pos+32, true);
+      var localOff = view.getUint32(pos+42, true);
+      var name = decoder.decode(bytes.subarray(pos+46, pos+46+nameLen));
+      entries.push({ name:name, method:method, compSize:compSize, localOff:localOff });
+      pos += 46 + nameLen + extraLen + commentLen;
+    }
+    return entries;
+  }
+  function zipRead(buffer, entry){
+    var view = new DataView(buffer);
+    var bytes = new Uint8Array(buffer);
+    var pos = entry.localOff;
+    if (view.getUint32(pos,true) !== 0x04034b50) return Promise.reject(new Error("Bad entry in 3MF file."));
+    var nameLen = view.getUint16(pos+26, true);
+    var extraLen = view.getUint16(pos+28, true);
+    var dataStart = pos + 30 + nameLen + extraLen;
+    var comp = bytes.subarray(dataStart, dataStart + entry.compSize);
+    if (entry.method === 0) return Promise.resolve(comp.slice().buffer);
+    if (entry.method === 8){
+      if (typeof DecompressionStream === "undefined"){
+        return Promise.reject(new Error("This browser cannot open 3MF files. Please upload the STL or G-code file instead."));
+      }
+      var stream = new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+      return new Response(stream).arrayBuffer();
+    }
+    return Promise.reject(new Error("Unsupported compression inside this 3MF file."));
+  }
+
+  function parse3MFModel(xmlText){
+    var doc = new DOMParser().parseFromString(xmlText, "text/xml");
+    var model = doc.getElementsByTagName("model")[0];
+    var unit = model ? (model.getAttribute("unit") || "millimeter") : "millimeter";
+    var unitScale = { millimeter:1, centimeter:10, inch:25.4, meter:1000, micron:0.001, foot:304.8 }[unit] || 1;
+
+    function tags(parent, name){
+      var out = [], all = parent.getElementsByTagName("*");
+      for (var i=0;i<all.length;i++){
+        var local = all[i].localName || all[i].tagName;
+        if (local === name) out.push(all[i]);
+      }
+      return out;
+    }
+    function parseTransform(str){
+      if (!str) return null;
+      var p = str.trim().split(/\s+/).map(parseFloat);
+      return p.length === 12 ? p : null;
+    }
+    function applyT(p, m){
+      if (!m) return p;
+      return [
+        m[0]*p[0] + m[3]*p[1] + m[6]*p[2] + m[9],
+        m[1]*p[0] + m[4]*p[1] + m[7]*p[2] + m[10],
+        m[2]*p[0] + m[5]*p[1] + m[8]*p[2] + m[11]
+      ];
+    }
+    function compose(a, b){ /* apply b first, then a */
+      if (!a) return b; if (!b) return a;
+      var r = new Array(12);
+      for (var col=0;col<3;col++){
+        for (var row=0;row<3;row++){
+          r[col*3+row] = a[row]*b[col*3] + a[3+row]*b[col*3+1] + a[6+row]*b[col*3+2];
+        }
+      }
+      r[9]  = a[0]*b[9] + a[3]*b[10] + a[6]*b[11] + a[9];
+      r[10] = a[1]*b[9] + a[4]*b[10] + a[7]*b[11] + a[10];
+      r[11] = a[2]*b[9] + a[5]*b[10] + a[8]*b[11] + a[11];
+      return r;
+    }
+
+    var objects = {};
+    tags(doc, "object").forEach(function(obj){
+      var id = obj.getAttribute("id");
+      if (!id) return;
+      var entry = { verts:null, tris:null, components:[] };
+      var mesh = tags(obj, "mesh")[0];
+      if (mesh){
+        var verts = [];
+        tags(mesh, "vertex").forEach(function(v){
+          verts.push([parseFloat(v.getAttribute("x"))||0, parseFloat(v.getAttribute("y"))||0, parseFloat(v.getAttribute("z"))||0]);
+        });
+        var tris = [];
+        tags(mesh, "triangle").forEach(function(t){
+          tris.push([parseInt(t.getAttribute("v1"),10), parseInt(t.getAttribute("v2"),10), parseInt(t.getAttribute("v3"),10)]);
+        });
+        entry.verts = verts; entry.tris = tris;
+      }
+      tags(obj, "component").forEach(function(c){
+        entry.components.push({ objectid:c.getAttribute("objectid"), transform:parseTransform(c.getAttribute("transform")) });
+      });
+      objects[id] = entry;
+    });
+
+    var flat = [];
+    function addObject(id, transform, depth){
+      var obj = objects[id];
+      if (!obj || depth > 10) return;
+      if (obj.verts && obj.tris){
+        var tv = obj.verts.map(function(p){
+          var q = applyT(p, transform);
+          return [q[0]*unitScale, q[1]*unitScale, q[2]*unitScale];
+        });
+        obj.tris.forEach(function(t){
+          var a=tv[t[0]], b=tv[t[1]], c=tv[t[2]];
+          if (a && b && c) flat.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
+        });
+      }
+      obj.components.forEach(function(c){
+        addObject(c.objectid, compose(transform, c.transform), depth+1);
+      });
+    }
+    var items = tags(doc, "item");
+    if (items.length){
+      items.forEach(function(item){
+        addObject(item.getAttribute("objectid"), parseTransform(item.getAttribute("transform")), 0);
+      });
+    } else {
+      Object.keys(objects).forEach(function(id){ addObject(id, null, 0); });
+    }
+    if (flat.length < 9) throw new Error("No model data found in this 3MF file.");
+    var stats = meshStatsFromTriangles(flat);
+    if (!(stats.volumeMm3 > 0)) throw new Error("Model volume could not be read from this 3MF file.");
+    return stats;
+  }
+
+  function parseTimeText(str){
+    if (!str) return 0;
+    str = String(str).trim();
+    var colon = str.match(/(\d+):(\d{1,2})(?::(\d{1,2}))?/);
+    var hasUnit = /[dhms]/i.test(str.replace(/min|sec|hour/gi,""));
+    if (colon && !hasUnit){
+      return (parseInt(colon[1],10) + parseInt(colon[2],10)/60 + (parseInt(colon[3]||"0",10))/3600);
+    }
+    var total = 0, found = false, m;
+    var re = /([\d.]+)\s*(d|days?|h|hours?|m|min(?:ute)?s?|s|sec(?:ond)?s?)/gi;
+    while ((m = re.exec(str)) !== null){
+      var v = parseFloat(m[1]), u = m[2].toLowerCase();
+      found = true;
+      if (u[0] === "d") total += v*24;
+      else if (u[0] === "h") total += v;
+      else if (u[0] === "m") total += v/60;
+      else total += v/3600;
+    }
+    return found ? total : 0;
+  }
+
+  function parseGcode(text){
+    var grams = 0, hours = 0, filamentType = "", exact = true, note = "";
+    var m;
+
+    /* Filament weight from slicer comments (Bambu / Orca / Prusa) */
+    var weightPatterns = [
+      /total filament weight \[g\]\s*[:=]\s*([\d.]+)/i,
+      /filament used \[g\]\s*=\s*([\d.,\s]+)/i,
+      /total filament used \[g\]\s*[:=]\s*([\d.,\s]+)/i,
+      /filament weight\s*[:=]\s*([\d.]+)\s*g/i
+    ];
+    for (var i=0;i<weightPatterns.length && !grams;i++){
+      m = text.match(weightPatterns[i]);
+      if (m) grams = m[1].split(/[,\s]+/).reduce(function(a,b){ return a + (parseFloat(b)||0); }, 0);
+    }
+    if (!grams){
+      m = text.match(/filament used \[cm3\]\s*=\s*([\d.,\s]+)/i);
+      if (m){
+        var cm3 = m[1].split(/[,\s]+/).reduce(function(a,b){ return a + (parseFloat(b)||0); }, 0);
+        grams = cm3 * settings().filament.density;
+      }
+    }
+    if (!grams){
+      m = text.match(/(?:total )?filament (?:used|length) \[mm\]\s*[:=]\s*([\d.,\s]+)/i);
+      if (m){
+        var mm = m[1].split(/[,\s]+/).reduce(function(a,b){ return a + (parseFloat(b)||0); }, 0);
+        grams = mm * Math.PI * Math.pow(0.875,2) / 1000 * settings().filament.density;
+      }
+    }
+
+    /* Print time from slicer comments */
+    var timePatterns = [
+      /total estimated time\s*[:=]\s*([^\n;]+)/i,
+      /estimated printing time \(normal mode\)\s*=\s*([^\n;]+)/i,
+      /estimated printing time\s*=\s*([^\n;]+)/i,
+      /model printing time\s*[:=]\s*([^\n;]+)/i,
+      /print time\s*[:=]\s*([^\n;]+)/i
+    ];
+    for (var j=0;j<timePatterns.length && !hours;j++){
+      m = text.match(timePatterns[j]);
+      if (m) hours = parseTimeText(m[1]);
+    }
+
+    m = text.match(/filament_type\s*=\s*([A-Za-z+]+)/i) || text.match(/filament type\s*[:=]\s*([A-Za-z+]+)/i);
+    if (m) filamentType = m[1];
+
+    /* Fallback: read the moves themselves */
+    var needGrams = !grams, needTime = !hours;
+    var dims = null;
+    if (needGrams || needTime){
+      exact = false;
+      var lines = text.split("\n");
+      var absE = true, lastE = 0, extrudedMm = 0;
+      var x=0,y=0,z=0, feed=1500, moveSeconds=0;
+      var minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=0;
+      for (var li=0;li<lines.length;li++){
+        var line = lines[li];
+        var semi = line.indexOf(";");
+        if (semi >= 0) line = line.slice(0, semi);
+        line = line.trim();
+        if (!line) continue;
+        if (line.indexOf("M82") === 0){ absE = true; continue; }
+        if (line.indexOf("M83") === 0){ absE = false; continue; }
+        if (line.indexOf("G92") === 0){
+          var ge = line.match(/E([-\d.]+)/);
+          if (ge) lastE = parseFloat(ge[1]);
+          continue;
+        }
+        if (/^G[0123]\b/.test(line)){
+          var nx=x, ny=y, nz=z, ne=null;
+          var mx=line.match(/\bX([-\d.]+)/), my=line.match(/\bY([-\d.]+)/),
+              mz=line.match(/\bZ([-\d.]+)/), me=line.match(/\bE([-\d.]+)/),
+              mf=line.match(/\bF([\d.]+)/);
+          if (mx) nx=parseFloat(mx[1]);
+          if (my) ny=parseFloat(my[1]);
+          if (mz) nz=parseFloat(mz[1]);
+          if (mf) feed=parseFloat(mf[1]);
+          if (me){
+            var eVal=parseFloat(me[1]);
+            var delta = absE ? (eVal-lastE) : eVal;
+            if (absE) lastE=eVal;
+            if (delta>0) extrudedMm+=delta;
+            ne=delta;
+          }
+          var dist=Math.sqrt((nx-x)*(nx-x)+(ny-y)*(ny-y)+(nz-z)*(nz-z));
+          if (dist>0 && feed>0) moveSeconds += dist/(feed/60);
+          if (ne!==null && ne>0){
+            if(nx<minX)minX=nx; if(nx>maxX)maxX=nx;
+            if(ny<minY)minY=ny; if(ny>maxY)maxY=ny;
+            if(nz>maxZ)maxZ=nz;
+          }
+          x=nx; y=ny; z=nz;
+        }
+      }
+      if (needGrams && extrudedMm>0){
+        grams = extrudedMm * Math.PI * Math.pow(0.875,2) / 1000 * settings().filament.density * 0.98;
+      }
+      if (needTime && moveSeconds>0) hours = moveSeconds*1.15/3600;
+      if (isFinite(minX) && maxX>minX) dims = { x:maxX-minX, y:maxY-minY, z:maxZ };
+      note = "Values read from G-code moves";
+    } else {
+      var mz2 = text.match(/max_z_height\s*[:=]\s*([\d.]+)/i);
+      if (mz2) dims = { x:0, y:0, z:parseFloat(mz2[1]) };
+    }
+
+    if (!grams && !hours) throw new Error("No filament or time data found in this G-code file.");
+    return { grams:grams, hours:hours, exact:exact, filamentType:filamentType, dims:dims, note:note };
+  }
+
+  function scan3MF(buffer){
+    var entries = zipEntries(buffer);
+    function find(pred){ return entries.filter(pred)[0] || null; }
+    var gcodeEntry = find(function(e){ return /\.gcode$/i.test(e.name); });
+    var sliceEntry = find(function(e){ return /slice_info\.config$/i.test(e.name); });
+    var modelEntry = find(function(e){ return /\.model$/i.test(e.name); });
+
+    function fromModel(){
+      if (!modelEntry) return Promise.reject(new Error("No model found inside this 3MF file."));
+      return zipRead(buffer, modelEntry).then(function(buf){
+        var stats = parse3MFModel(new TextDecoder("utf-8").decode(buf));
+        return { kind:"mesh", volumeMm3:stats.volumeMm3, surfaceMm2:stats.surfaceMm2,
+                 triangles:stats.triangles, dims:stats.dims, exact:false, note:"" };
+      });
+    }
+    if (gcodeEntry){
+      return zipRead(buffer, gcodeEntry).then(function(buf){
+        var g = parseGcode(new TextDecoder("utf-8").decode(buf));
+        return { kind:"exact", grams:g.grams, hours:g.hours, exact:g.exact,
+                 filamentType:g.filamentType, dims:g.dims, note:"Sliced 3MF — exact values" };
+      }).catch(function(){ return fromModel(); });
+    }
+    if (sliceEntry){
+      return zipRead(buffer, sliceEntry).then(function(buf){
+        var xml = new TextDecoder("utf-8").decode(buf);
+        var grams = 0, m, re = /used_g="([\d.]+)"/g;
+        while ((m = re.exec(xml)) !== null) grams += parseFloat(m[1]) || 0;
+        var pred = xml.match(/key="prediction"\s+value="([\d.]+)"/);
+        var hours = pred ? parseFloat(pred[1])/3600 : 0;
+        if (grams > 0 || hours > 0){
+          return { kind:"exact", grams:grams, hours:hours, exact:true, note:"Sliced 3MF — exact values" };
+        }
+        return fromModel();
+      }).catch(function(){ return fromModel(); });
+    }
+    return fromModel();
+  }
+
+  function scanFile(file){
+    var ext = (file.name.split(".").pop() || "").toLowerCase();
+    if (["stl","3mf","gcode","gco","g"].indexOf(ext) < 0){
+      return Promise.reject(new Error('"' + file.name + '" is not supported. Please upload an STL, 3MF or G-code file.'));
+    }
+    return file.arrayBuffer().then(function(buffer){
+      if (ext === "stl"){
+        var stats = parseSTL(buffer);
+        return { kind:"mesh", volumeMm3:stats.volumeMm3, surfaceMm2:stats.surfaceMm2,
+                 triangles:stats.triangles, dims:stats.dims, exact:false, note:"" };
+      }
+      if (ext === "3mf") return scan3MF(buffer);
+      var g = parseGcode(new TextDecoder("utf-8").decode(buffer));
+      return { kind:"exact", grams:g.grams, hours:g.hours, exact:g.exact,
+               filamentType:g.filamentType, dims:(g.dims && g.dims.x>0 ? g.dims : null), note:g.note };
+    }).then(function(result){
+      result.id = ++fileSeq;
+      result.name = file.name;
+      result.ext = ext === "gco" || ext === "g" ? "gcode" : ext;
+      result.size = file.size;
+      return result;
+    });
+  }
+
+  function setScanStatus(html, cls){
+    var box = el("scanStatus");
+    box.hidden = !html;
+    box.className = "scan-status" + (cls ? " " + cls : "");
+    box.innerHTML = html || "";
+  }
+
+  function handleFiles(fileList){
+    var list = Array.prototype.slice.call(fileList || []);
+    if (!list.length) return;
+    var btn = el("uploadBtn");
+    btn.disabled = true;
+    btn.lastChild.textContent = " Scanning…";
+    var added = [], errors = [];
+    var chain = Promise.resolve();
+    list.forEach(function(file, idx){
+      chain = chain.then(function(){
+        setScanStatus("Scanning <b>" + esc(file.name) + "</b> (" + (idx+1) + " of " + list.length + ")…");
+        return new Promise(function(resolve){ setTimeout(resolve, 30); })
+          .then(function(){ return scanFile(file); })
+          .then(function(item){
+            if (item.filamentType) selectFilamentByName(item.filamentType);
+            files.push(item);
+            added.push(item);
+          })
+          .catch(function(err){
+            errors.push(err && err.message ? err.message : ("Could not scan " + file.name));
+          });
+      });
+    });
+    chain.then(function(){
+      btn.disabled = false;
+      btn.lastChild.textContent = " Upload 3D File";
+      if (added.length){
+        var lastItem = added[added.length-1];
+        loadFile(lastItem, false);
+        var s = settings();
+        var v = fileValues(lastItem, s);
+        var r = compute(v.grams, v.hours, s);
+        var msg = "<b>" + esc(lastItem.name) + "</b> scanned — " + trim(v.grams,1) + " g filament, " +
+          fmtHours(v.hours) + " print time" + (v.exact ? " (exact from sliced file)" : " (estimated)") +
+          ".<br>Total cost <b>" + fmtRound(r.total) + "</b> • Selling price <b>" + fmtRound(r.selling) + "</b>. " +
+          (added.length > 1 ? added.length + " files added to My Files below." : "Added to My Files below.");
+        if (!v.exact) msg += "<br>For exact grams and time, upload the sliced G-code from Bambu Studio.";
+        if (errors.length) msg += "<br>" + errors.map(esc).join("<br>");
+        setScanStatus(msg, "ok");
+        toast(added.length === 1 ? "File scanned and added" : added.length + " files scanned and added");
+        el("filesTitle").scrollIntoView({behavior:"smooth", block:"start"});
+      } else {
+        setScanStatus(errors.map(esc).join("<br>") || "File could not be scanned.", "err");
+        toast("File could not be scanned");
+      }
+      calc();
+    });
+  }
+
+  el("uploadBtn").addEventListener("click", function(){ el("fileInput").click(); });
+  el("fileInput").addEventListener("change", function(e){
+    handleFiles(e.target.files);
+    e.target.value = "";
+  });
+  var dropZone = el("dropZone");
+  ["dragenter","dragover"].forEach(function(ev){
+    dropZone.addEventListener(ev, function(e){ e.preventDefault(); dropZone.classList.add("drag"); });
+  });
+  ["dragleave","drop"].forEach(function(ev){
+    dropZone.addEventListener(ev, function(e){ e.preventDefault(); dropZone.classList.remove("drag"); });
+  });
+  dropZone.addEventListener("drop", function(e){
+    if (e.dataTransfer) handleFiles(e.dataTransfer.files);
+  });
+
+  el("clearFilesBtn").addEventListener("click", function(){
+    files = []; activeFileId = null; currentFileName = "";
+    setScanStatus("");
+    calc();
+    toast("All files deleted");
+  });
+  el("copyListBtn").addEventListener("click", function(){
+    if (!files.length) return;
+    var s = settings();
+    var lines = ["3D Print File List — Bambu Lab A2L Combo"];
+    var totalCost = 0, totalSelling = 0;
+    files.forEach(function(item, i){
+      var v = fileValues(item, s);
+      var r = compute(v.grams, v.hours, s);
+      totalCost += r.total; totalSelling += r.selling;
+      lines.push((i+1) + ". " + item.name + " — " + trim(v.grams,1) + " g, " + fmtHours(v.hours) +
+                 ", Cost " + fmtRound(r.total) + ", Selling price " + fmtRound(r.selling));
+    });
+    lines.push("Total cost: " + fmtRound(totalCost));
+    lines.push("Total selling price: " + fmtRound(totalSelling));
+    copyText(lines.join("\n"), "File list copied");
+  });
+
+  /* ---------- Copy / reset ---------- */
+  el("copyBtn").addEventListener("click", function(){
+    if (!last) return;
+    var L = last, s = L.s, r = L.r, lines = [];
+    lines.push("3D Print Calculation — Bambu Lab A2L Combo");
+    if (currentFileName) lines.push("File: " + currentFileName);
+    lines.push("Print time: " + trim(L.time,2) + " hours, Filament: " + trim(L.grams,1) + " g " + s.filament.name + (L.qty>1 ? ", Pieces: " + L.qty : ""));
+    lines.push("Filament cost: " + fmt(r.fil * L.qty));
+    lines.push("Electricity cost: " + fmt(r.elec * L.qty) + " (" + trim(r.units*L.qty,3) + " units × " + fmt(s.rate) + " DGVCL Surat)");
+    if (r.machine > 0) lines.push("Machine cost: " + fmt(r.machine * L.qty));
+    if (s.extra > 0) lines.push("Other cost: " + fmt(s.extra * L.qty));
+    if (s.failure > 0) lines.push("Failure cost (" + trim(s.failure,1) + "%): " + fmt(r.failureAmt * L.qty));
+    lines.push("Total cost: " + fmt(r.total * L.qty));
+    lines.push("Profit (" + trim(s.profit,1) + "%): " + fmt(r.profitAmt * L.qty));
+    lines.push("Selling price: " + fmtRound(r.selling) + (L.qty>1 ? " per piece, total " + fmtRound(r.selling*L.qty) : ""));
+    copyText(lines.join("\n"), "Calculation copied");
+  });
+
+  function resetAll(){
+    Object.keys(defaults).forEach(function(id){ el(id).value = defaults[id]; });
+    syncPairs.forEach(function(p){ el(p[1]).value = el(p[0]).value; });
+    filaments = filamentDefaults.map(function(f){ return {name:f.name, price:f.price, density:f.density}; });
+    selectedFilament = 0;
+    el("filPrice").value = filaments[0].price;
+    currentFileName = ""; activeFileId = null;
+    buildFilamentUI();
+    setMachine(false);
+  }
+  el("resetBtn").addEventListener("click", function(){
+    resetAll();
+    toast("Calculator reset");
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
+  el("resetAdminBtn").addEventListener("click", function(){
+    resetAll();
+    toast("All settings reset");
+  });
+
+  el("bbBtn").addEventListener("click", function(){
+    if (!el("viewAdmin").hidden) showView(false);
+    setTimeout(function(){ el("result").scrollIntoView({behavior:"smooth", block:"start"}); }, 60);
+  });
+
+  buildFilamentUI();
+  calc();
+})();
+</script>
+</body>
+</html>
